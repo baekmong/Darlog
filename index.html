@@ -683,6 +683,8 @@ body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:non
 
 .chip.danger{color:#B3202A}.chip.danger.on{background:#B3202A;color:#fff}
 
+.polar-fonts{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;max-width:100%}.polar-fonts .chip{flex:none;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -942,7 +944,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-29';
+const APP_VER = 'p2d-31';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -1029,7 +1031,7 @@ function putImage(dataUrl) {
 }
 function gcImages() {
   if (typeof LIB !== 'undefined' && !LIB.loaded) return;   // 보관함을 다 읽기 전엔 지우지 않는다
-  const used = new Set([S.bg.image.id, ...S.chars.map(c => c.av.img), ...S.chars.map(c => c.av.src), ...stkRefs(S), S.tpl && S.tpl.av, ...(S.ui.looks || []).flatMap(p => lookRefs(p.look)), ...(S.ui.myStk || []).flatMap(m => [m.id, m.src]), ...(S.ui.favStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...(S.ui.stkOpt && S.ui.stkOpt.player ? [S.ui.stkOpt.player.art] : []), ...(S.ui.recentStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...(S.ui.presets || []).flatMap(p => [p.av.img, p.av.src]), ...(typeof LIB !== 'undefined' ? LIB.list.flatMap(d => d.refs || []) : [])]);
+  const used = new Set([S.bg.image.id, ...S.chars.map(c => c.av.img), ...S.chars.map(c => c.av.src), ...stkRefs(S), S.tpl && S.tpl.av, ...(S.ui.looks || []).flatMap(p => lookRefs(p.look)), ...(S.ui.myStk || []).flatMap(m => [m.id, m.src]), ...(S.ui.favStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...Object.entries(S.ui.stkOpt || {}).flatMap(([t, o]) => stkRefs({ stickers: [{ t, o: o || {} }] })),   /* 만들고 있는 스티커(폴라로이드 사진 · 플레이어 앨범) */ ...(S.ui.recentStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...(S.ui.presets || []).flatMap(p => [p.av.img, p.av.src]), ...(typeof LIB !== 'undefined' ? LIB.list.flatMap(d => d.refs || []) : [])]);
   for (const st of HIST.undo.concat(HIST.redo)) { try { const o = JSON.parse(st); used.add(o.bg.image.id); o.chars.forEach(c => { used.add(c.av.img); used.add(c.av.src); }); stkRefs(o).forEach(k => used.add(k)); if (o.tpl && o.tpl.av) used.add(o.tpl.av); } catch (_) {} }
   const gone = Object.keys(IMG).filter(k => !used.has(k));
   gone.forEach(k => delete IMG[k]);
@@ -1619,7 +1621,7 @@ function polarModel(o, id, W, H) { const w = Math.max(20, W || 100), hh = Math.m
     ph0 = `<clipPath id="${id}p"><rect x="${f1(b)}" y="${f1(b)}" width="${f1(pw)}" height="${f1(ph)}"/></clipPath><g clip-path="url(#${id}p)">${ph0}<image href="${src}" xlink:href="${src}" x="${f1(x)}" y="${f1(y)}" width="${f1(dw)}" height="${f1(dh)}" preserveAspectRatio="none"/></g>`; }
   else { const cx = b + pw / 2, cy = b + ph / 2, r = Math.min(pw, ph) * .1; ph0 += `<path d="M${f1(cx)} ${f1(cy - r)}v${f1(2 * r)}M${f1(cx - r)} ${f1(cy)}h${f1(2 * r)}" stroke="${lum(c) < .3 ? '#8A8A86' : '#A9A59D'}" stroke-width="${f1(Math.max(1.2, r * .22))}" stroke-linecap="round"/>`; }
   if (cap) ensureFont(f);
-  const fs = Math.min(bb * .42, w * .085);
+  const fs = Math.min(bb * .42, w * .085) * (o.fs || 1);
   return { vw: w, vh: hh, sh: 1, body: `<rect width="${f1(w)}" height="${f1(hh)}" fill="${c}"/>${ph0}<rect x="${f1(b)}" y="${f1(b)}" width="${f1(pw)}" height="${f1(ph)}" fill="none" stroke="rgba(0,0,0,.08)" stroke-width=".6"/>`,
     texts: cap ? [{ x: f1(w / 2), y: f1(b + ph + (bb - b) / 2 + b * .5 + fs * .35), t: cap, s: f1(fs), f: famCss(f), c: tc, a: 'middle' }] : [] }; }
 function imgModel(o) { const src = IMG[o.id] || ''; return { vw: 100, vh: 100 * (o.ar || 1), texts: [], body: src ? `<image href="${src}" xlink:href="${src}" width="100" height="${f1(100 * (o.ar || 1))}" preserveAspectRatio="none"/>` : '<rect width="100" height="100" fill="#E9E9E6"/>' }; }
@@ -3342,7 +3344,7 @@ const STK_DEF = {
   script: { txt: 'Merry Christmas', f: 'Great Vibes', c: '#B3202A', sh: true },
   player: { t: '노래 제목', a: '가수 이름', shape: 'wide', col: 'white', heart: true, art: null, tf: 'noto-sans', af: 'noto-sans' },
   pager: { num: '1004', mean: '천사', time: '12:00', body: '#232325', scr: '#B7C79B', vib: true },
-  polar: { id: null, ar: 1, c: '#FFFFFF', cap: '', f: 'nanum-pen', tc: '#3A3A38', z: 1, px: .5, py: .5 },
+  polar: { id: null, ar: 1, c: '#FFFFFF', cap: '', f: 'nanum-pen', fs: 1, tc: '#3A3A38', z: 1, px: .5, py: .5 },
   shape: { kind: 'round', fill: '#F3DDD8', line: null, sw: 2, rad: 18, op: 1 },
 };
 /* 편집 중이면 그 스티커의 옵션, 아니면 마지막으로 쓴 새 스티커 옵션 */
@@ -3474,7 +3476,8 @@ SHEETS.sticker = (B, R) => {
     const { o, st } = stkOpt('polar'), C = fn => stkChange(st, fn), L = (fn) => stkChange(st, fn, true);
     const put = async () => { const f = await pickFile(); if (!f) return; const url = await readImage(f, 1600); openCrop(url, { shape: 'free' }, async out => { const im = await loadImgEl(out); C(() => { o.id = putImage(out); o.ar = im.naturalHeight / Math.max(1, im.naturalWidth); o.z = 1; o.px = o.py = .5; }); }); };
     const edit = () => openCrop(IMG[o.id], { shape: 'free' }, async out => { const im = await loadImgEl(out); C(() => { o.id = putImage(out); o.ar = im.naturalHeight / Math.max(1, im.naturalWidth); o.z = 1; o.px = o.py = .5; }); });
-    const FS = [['nanum-pen', '손글씨 펜'], ['gaegu', '개구'], ['gabia-nul', '눌체'], ['noto-sans', 'Noto Sans'], ['en-playfair', 'Playfair']];
+    const FS = ['nanum-pen', 'gaegu', 'gabia-nul', 'cafe24-ssair', 'noto-sans', 'gowun-dodum', 'cafe24-proslim', 'ridibatang', 'gowun-batang', 'hahmlet', 'en-playfair', 'en-cormorant', 'en-dmserif', 'en-silkscreen', 'en-dotgothic'];
+    if (o.cap) FS.forEach(ensureFont);
     B.append(stkPrev('polar', o, 1.22),
       row('사진', h('button', { class: 'btn-sm', onclick: put }, o.id ? '사진 바꾸기' : '사진 넣기'), ...(o.id ? [h('button', { class: 'btn-sm', onclick: edit }, '자르기 · 돌리기'), h('button', { class: 'btn-sm', onclick: () => C(() => { o.id = null; }) }, '빼기')] : [])),
       ...(o.id ? [row('확대', rngS(o.z, 1, 3, .02, v => L(() => o.z = v), v => Math.round(v * 100) + '%')),
@@ -3482,7 +3485,8 @@ SHEETS.sticker = (B, R) => {
         row('상하 위치', rngS(o.py, 0, 1, .01, v => L(() => o.py = v), v => Math.round(v * 100) + '%'))] : []),
       row('틀 색', swRowS(o.c, [['#FFFFFF', '흰색'], ['#F6F1E7', '크림'], ['#F6DCE5', '분홍'], ['#DCE6F2', '하늘'], ['#1C1C1E', '검정']], (v, live) => stkChange(st, () => { o.c = v || '#FFFFFF'; o.tc = lum(o.c) < .3 ? '#F2F2F0' : '#3A3A38'; }, live))),
       row('아래 글', txtS(o.cap, '예) 2026.12.24 (16자까지)', v => stkChange(st, () => o.cap = v.slice(0, 16), true), { max: 16 })),
-      ...(o.cap ? [row('글꼴', chipsEl(FS, o.f, v => C(() => o.f = v)))] : []),
+      ...(o.cap ? [row('글꼴', h('div', { class: 'chips polar-fonts' }, ...FS.map(id => h('button', { class: 'chip' + (o.f === id ? ' on' : ''), style: { fontFamily: famCss(id) }, onclick: () => C(() => o.f = id) }, fontById(id).name)))),
+        row('글씨 크기', rngS(o.fs || 1, .6, 1.6, .05, v => stkChange(st, () => o.fs = v, true), v => Math.round(v * 100) + '%'))] : []),
       h('p', { class: 'hint' }, '판에 붙인 뒤 오른쪽 아래 손잡이로 가로 · 세로를 따로 늘릴 수 있어요. 사진은 찌그러지지 않고 비율대로 꽉 채워져요.'),
       goBtn(st, () => addSticker('polar', o)));
   }
