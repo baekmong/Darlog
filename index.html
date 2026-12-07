@@ -940,6 +940,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
+const APP_VER = 'p2d-25';
 const STORE = 'moon-excerpt-v2', STORE_IMG = 'moon-excerpt-v2-img';
 const DEFAULT = {
   v: 4,
@@ -2500,6 +2501,9 @@ function bindFlow() {
     if (moved > 10 || Date.now() - mtT > 600 || Date.now() - MULTI_T < 450) return; const pp = (document.elementFromPoint(t.clientX, t.clientY) || e.target).closest('.pp.dia'); if (!pp) return;
     e.preventDefault(); MULTI_TAP = Date.now(); toggleMulti(pp.dataset.k); });
   f.addEventListener('touchmove', e => { if (lpT && lpXY && Math.hypot(e.touches[0].clientX - lpXY[0], e.touches[0].clientY - lpXY[1]) > 8) { clearTimeout(lpT); lpT = 0; } }, { passive: true });
+  /* 안드로이드: 길게 누르면 뜨는 복사 메뉴를 막는다 */
+  f.addEventListener('contextmenu', e => { if (MULTI || lpFired || lpT) e.preventDefault(); });
+  f.addEventListener('touchcancel', () => { /* 글자 고르기가 시작돼 취소돼도 길게 누르기 타이머는 그대로 */ });
   f.addEventListener('touchend', () => { clearTimeout(lpT); lpT = 0; if (lpFired) { lpFired = false; MULTI_TAP = Date.now(); } });
   document.addEventListener('selectionchange', () => {
     if (!document.body.classList.contains('v-preview') || MULTI) return;
@@ -2635,7 +2639,7 @@ function renderMulti() {
   P.append(row);
   const apply = mode => {
     if (!MULTI.size) return toast('대사를 먼저 골라 주세요');
-    checkpoint(); const sel = dias.filter(p => MULTI.has(p.key));
+    checkpoint(); const sel = PARAS.filter(p => p.kind === 'dia' && MULTI.has(p.key));
     const A = charById(MULTI_CHAR), Bc = S.chars.find(c => c.id !== A.id && c.side !== A.side) || S.chars.find(c => c.id !== A.id) || A;
     sel.forEach((p, i) => { const m = S.meta[p.key] || (S.meta[p.key] = {});
       if (mode === 'off') { delete m.bub; return; }
@@ -3028,7 +3032,7 @@ SHEETS.settings = (B) => {
     h('p', { class: 'hint' }, '꾸미기 전체 초기화: 글꼴 · 정렬 · 색 · 배경 · 판 · 템플릿(귀 · 꼬리 · 그림자) · 말풍선 · 문자 · 주석 모양 · 구분선 · 제목 모양을 처음 상태로. 장마다 따로 꾸민 것도 지워요.'),
     h('div', { class: 'divider' }),
     h('a', { class: 'btn-sm', href: 'https://pushoong.com/ask/9262563139', target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', alignSelf: 'flex-start', textDecoration: 'none' } }, '문의하기'),
-    h('p', { class: 'hint' }, 'DARLOG · 글은 이 기기 브라우저에만 저장돼요.'));
+    h('p', { class: 'hint' }, `DARLOG ${APP_VER} · 글은 이 기기 브라우저에만 저장돼요.`));
 };
 
 /* 말풍선 */
