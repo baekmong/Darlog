@@ -681,6 +681,8 @@ body.crop-open{overflow:hidden}
 #flow .pp.dia{-webkit-touch-callout:none}
 body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:none}
 
+.chip.danger{color:#B3202A}.chip.danger.on{background:#B3202A;color:#fff}
+
 </style>
 </head>
 <body>
@@ -940,7 +942,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-28';
+const APP_VER = 'p2d-29';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -2620,20 +2622,16 @@ function lastBubbleCharBefore(k) { let last = null; for (const p of PARAS) { if 
 
 /* 여러 개 고르기 */
 function startMulti(first) {
+  MULTI_MODE = 'same';
   hideTalk(); closeSheet(); ensureChars();
   MULTI_T = Date.now();
-  MULTI = new Set(Array.isArray(first) ? first : first ? [first] : []); document.body.classList.add('multi'); mdbgOn();
+  MULTI = new Set(Array.isArray(first) ? first : first ? [first] : []); document.body.classList.add('multi');
   flowEl().setAttribute('contenteditable', 'false'); getSelection().removeAllRanges();
   renderMulti(); renderBoard();
 }
-/* (원인 찾기용, 임시) 여러 개 고르기 중 화면 아래쪽을 누르면 실제로 눌린 요소를 알려 준다 */
-let MDBG = null;
-function mdbgOn() { if (MDBG) return; MDBG = e => { if (!MULTI) return; const P = $('#multiPanel'); if (!P || P.hidden) return; const r = P.getBoundingClientRect(); if (e.clientY < r.top) return;
-  const t = e.target, d = t && (t.closest('button') || t); toast(`[확인용] ${e.type} → ${d.tagName.toLowerCase()}${d.className ? '.' + String(d.className).split(' ').join('.') : ''} "${(d.textContent || '').trim().slice(0, 12)}"`); };
-  document.addEventListener('pointerdown', MDBG, true); }
 function endMulti() { MULTI = null; document.body.classList.remove('multi'); flowEl().setAttribute('contenteditable', 'true'); $('#multiPanel').hidden = true; $$('.pp.picked').forEach(e => e.classList.remove('picked')); }
 function toggleMulti(k) { MULTI.has(k) ? MULTI.delete(k) : MULTI.add(k); const el = ppByKey(k); if (el) el.classList.toggle('picked', MULTI.has(k)); renderMulti(); }
-let MULTI_CHAR = null, MULTI_TH = 'keep';
+let MULTI_CHAR = null, MULTI_TH = 'keep', MULTI_MODE = 'same';
 function renderMulti() {
   const P = $('#multiPanel'); P.innerHTML = ''; P.hidden = false;
   const onPage = new Set((PAGE.list[PAGE.cur] || []).map(p => p.key)), dias = PARAS.filter(p => p.kind === 'dia' && onPage.has(p.key));
@@ -2641,12 +2639,12 @@ function renderMulti() {
   const all = dias.length && dias.every(p => MULTI.has(p.key));
   P.append(h('div', { class: 'mp-row' }, h('span', { class: 'count' }, `대사 ${MULTI.size}개 골랐어요`),
     h('button', { class: 'btn-sm', onclick: () => { dias.forEach(p => all ? MULTI.delete(p.key) : MULTI.add(p.key)); renderBoard(); renderMulti(); } }, all ? '모두 해제' : '모두 선택'),
-    h('button', { class: 'btn-sm pri', onclick: endMulti }, '완료')));
+    h('button', { class: 'btn-sm pri', onclick: () => MULTI && MULTI.size ? apply(MULTI_MODE) : endMulti() }, '완료')));
   const row = h('div', { class: 'char-row' });
   S.chars.forEach(c => row.append(h('button', { class: 'char-chip' + (c.id === MULTI_CHAR ? ' on' : ''), onclick: () => { MULTI_CHAR = c.id; renderMulti(); }, html: faceHtml(c, 40) + `<span>${esc(c.name)}</span>` })));
   P.append(row);
   const apply = mode => { try {
-    if (!MULTI) return toast('[확인용] 고르기 상태가 이미 끝났어요');
+    if (!MULTI) return;
     if (!MULTI.size) return toast('대사를 먼저 골라 주세요');
     checkpoint(); const sel = PARAS.filter(p => p.kind === 'dia' && MULTI.has(p.key));
     const A = charById(MULTI_CHAR), Bc = S.chars.find(c => c.id !== A.id && c.side !== A.side) || S.chars.find(c => c.id !== A.id) || A;
@@ -2658,10 +2656,10 @@ function renderMulti() {
   } catch (err) { console.error(err); toast('말풍선 적용 오류: ' + (err && err.message || err), 'err'); } };
   P.append(h('div', { class: 'mp-row' }, h('span', { class: 'count', style: { marginRight: '2px' } }, '모양'),
     ...[['keep', '그대로'], ['all', '전체 따라'], ...THEMES.map(([v, l]) => [v, l])].map(([v, l]) => h('button', { class: 'chip' + (MULTI_TH === v ? ' on' : ''), onclick: () => { MULTI_TH = v; renderMulti(); } }, l))));
-  /* 일부 기기에서 click이 안 오는 경우가 있어 pointerup에서도 한 번만 실행 */
-  let fired = 0; const act = mode => { const now = Date.now(); if (now - fired < 600) return; fired = now; apply(mode); };
-  const B2 = (cls, mode, label) => { const b = h('button', { class: cls, onclick: () => act(mode) }, label); b.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') act(mode); }); return b; };
-  P.append(h('div', { class: 'btn-row' }, B2('btn-sm pri', 'same', '같은 인물로'), B2('btn-sm', 'alt', '왼쪽·오른쪽 번갈아'), B2('btn-sm danger', 'off', '말풍선 풀기')));
+  /* 바꾸는 방법: 골라 두고(검은 칸) 완료를 누르면 적용 */
+  P.append(h('div', { class: 'mp-row' }, h('span', { class: 'count', style: { marginRight: '2px' } }, '방법'),
+    ...[['same', '같은 인물로'], ['alt', '왼쪽·오른쪽 번갈아'], ['off', '말풍선 풀기']].map(([v, l]) => h('button', { class: 'chip' + (MULTI_MODE === v ? ' on' : '') + (v === 'off' ? ' danger' : ''), 'aria-pressed': String(MULTI_MODE === v), onclick: () => { MULTI_MODE = v; renderMulti(); } }, l))),
+    h('p', { class: 'hint', style: { margin: '0 2px' } }, '대사 · 인물 · 모양 · 방법을 고르고 완료를 누르면 바뀌어요.'));
 }
 
 function selectNote(id) { SEL_NOTE = id; $$('.note-box', flowEl()).forEach(b => b.classList.toggle('sel', b.dataset.id === id)); hideTalk(); SHEET.tab.note = 'note'; openSheet('note'); }
