@@ -940,7 +940,10 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-25';
+const APP_VER = 'p2d-26';
+/* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
+addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
+addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
 const STORE = 'moon-excerpt-v2', STORE_IMG = 'moon-excerpt-v2-img';
 const DEFAULT = {
   v: 4,
@@ -2637,7 +2640,7 @@ function renderMulti() {
   const row = h('div', { class: 'char-row' });
   S.chars.forEach(c => row.append(h('button', { class: 'char-chip' + (c.id === MULTI_CHAR ? ' on' : ''), onclick: () => { MULTI_CHAR = c.id; renderMulti(); }, html: faceHtml(c, 40) + `<span>${esc(c.name)}</span>` })));
   P.append(row);
-  const apply = mode => {
+  const apply = mode => { try {
     if (!MULTI.size) return toast('대사를 먼저 골라 주세요');
     checkpoint(); const sel = PARAS.filter(p => p.kind === 'dia' && MULTI.has(p.key));
     const A = charById(MULTI_CHAR), Bc = S.chars.find(c => c.id !== A.id && c.side !== A.side) || S.chars.find(c => c.id !== A.id) || A;
@@ -2646,7 +2649,7 @@ function renderMulti() {
       const cid = mode === 'alt' && i % 2 ? Bc.id : A.id; m.bub = Object.assign({ time: '', read: 0 }, m.bub || {}, { char: cid });
       if (MULTI_TH === 'all') delete m.bub.theme; else if (MULTI_TH !== 'keep') m.bub.theme = MULTI_TH; });
     S.ui.lastChar = A.id; persist(); endMulti(); renderBoard(); toast(mode === 'off' ? `말풍선 ${sel.length}개를 풀었어요` : `말풍선 ${sel.length}개로 바꿨어요`);
-  };
+  } catch (err) { console.error(err); toast('말풍선 적용 오류: ' + (err && err.message || err), 'err'); } };
   P.append(h('div', { class: 'mp-row' }, h('span', { class: 'count', style: { marginRight: '2px' } }, '모양'),
     ...[['keep', '그대로'], ['all', '전체 따라'], ...THEMES.map(([v, l]) => [v, l])].map(([v, l]) => h('button', { class: 'chip' + (MULTI_TH === v ? ' on' : ''), onclick: () => { MULTI_TH = v; renderMulti(); } }, l))));
   P.append(h('div', { class: 'btn-row' },
