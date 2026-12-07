@@ -940,7 +940,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-27';
+const APP_VER = 'p2d-28';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -2622,10 +2622,15 @@ function lastBubbleCharBefore(k) { let last = null; for (const p of PARAS) { if 
 function startMulti(first) {
   hideTalk(); closeSheet(); ensureChars();
   MULTI_T = Date.now();
-  MULTI = new Set(Array.isArray(first) ? first : first ? [first] : []); document.body.classList.add('multi');
+  MULTI = new Set(Array.isArray(first) ? first : first ? [first] : []); document.body.classList.add('multi'); mdbgOn();
   flowEl().setAttribute('contenteditable', 'false'); getSelection().removeAllRanges();
   renderMulti(); renderBoard();
 }
+/* (원인 찾기용, 임시) 여러 개 고르기 중 화면 아래쪽을 누르면 실제로 눌린 요소를 알려 준다 */
+let MDBG = null;
+function mdbgOn() { if (MDBG) return; MDBG = e => { if (!MULTI) return; const P = $('#multiPanel'); if (!P || P.hidden) return; const r = P.getBoundingClientRect(); if (e.clientY < r.top) return;
+  const t = e.target, d = t && (t.closest('button') || t); toast(`[확인용] ${e.type} → ${d.tagName.toLowerCase()}${d.className ? '.' + String(d.className).split(' ').join('.') : ''} "${(d.textContent || '').trim().slice(0, 12)}"`); };
+  document.addEventListener('pointerdown', MDBG, true); }
 function endMulti() { MULTI = null; document.body.classList.remove('multi'); flowEl().setAttribute('contenteditable', 'true'); $('#multiPanel').hidden = true; $$('.pp.picked').forEach(e => e.classList.remove('picked')); }
 function toggleMulti(k) { MULTI.has(k) ? MULTI.delete(k) : MULTI.add(k); const el = ppByKey(k); if (el) el.classList.toggle('picked', MULTI.has(k)); renderMulti(); }
 let MULTI_CHAR = null, MULTI_TH = 'keep';
@@ -2641,6 +2646,7 @@ function renderMulti() {
   S.chars.forEach(c => row.append(h('button', { class: 'char-chip' + (c.id === MULTI_CHAR ? ' on' : ''), onclick: () => { MULTI_CHAR = c.id; renderMulti(); }, html: faceHtml(c, 40) + `<span>${esc(c.name)}</span>` })));
   P.append(row);
   const apply = mode => { try {
+    if (!MULTI) return toast('[확인용] 고르기 상태가 이미 끝났어요');
     if (!MULTI.size) return toast('대사를 먼저 골라 주세요');
     checkpoint(); const sel = PARAS.filter(p => p.kind === 'dia' && MULTI.has(p.key));
     const A = charById(MULTI_CHAR), Bc = S.chars.find(c => c.id !== A.id && c.side !== A.side) || S.chars.find(c => c.id !== A.id) || A;
