@@ -1923,7 +1923,7 @@ function earSvg(type, side, C, o, s, tipC, front, uid) {
   else if (type === 'rabbitArc') g = `<clipPath id="${uid}"><path d="${RAB}"/></clipPath><path d="${RAB}" fill="${C}"/><g clip-path="url(#${uid})"><path d="M-20 -40 C-8 -36 6 -37 20 -42 L20 -70 L-20 -70Z" fill="${tipC}"/></g>` + (I ? `<path d="M-5 2 C-5 -16 -4 -28 -3 -34" ${ln}/>` : '');
   else if (type === 'tiger') { const inn = aMix(C, '#FFFFFF', aLum(C) < .5 ? .62 : .55), rim = aLum(C) < .35 ? '#0E0E10' : aMix(C, '#000000', .55);
     g = `<g transform="scale(1.22)"><path d="M-21 7 C-24 -10 -14 -30 1 -30 C16 -30 24 -10 21 7Z" fill="${rim}"/><path d="M-17.5 7 C-20 -7 -12 -26 1 -26 C14 -26 20 -7 17.5 7Z" fill="${C}"/><ellipse cx="2.5" cy="-8" rx="8.5" ry="11" fill="${inn}"/></g>`; }
-  else { const e = EARP[type]; if (!e) return ''; g = `<path d="${e.d}" fill="${C}"/>` + (e.tip ? `<path d="${e.tip}" fill="${tipC}"/>` : '') + (I ? `<path d="${e.in}" ${ln}/>` : ''); }
+  else { const e = EARP[type]; if (!e) return ''; g = `<path d="${e.d}" fill="${C}"/>` + (e.tip && tipC ? `<path d="${e.tip}" fill="${tipC}"/>` : '') + (I ? `<path d="${e.in}" ${ln}/>` : ''); }
   if (/^rabbit/.test(type)) g = `<g transform="rotate(-11 0 6) scale(1.55,1)">${g}</g>`;
   return `<g transform="scale(${f2(s * 100) / 100}) ${m}">${g}</g>`;
 }
@@ -1967,8 +1967,8 @@ const aniOn = a => a.ear !== 'none' || a.tail !== 'none' || a.band !== 'none';
 /* 귀 · 꼬리 기본 색: 카드 색 따라가기면 카드 색(흰 카드는 아주 살짝 어둡게) */
 function aniColor(a, cardC) { return a.cm === 'own' ? aHex(a.c) : aHex(cardC); }
 /* 카드 W×H(px) 기준으로 뒤(꼬리 · 귀) / 위(띠 · 앞으로 덮는 귀) SVG 조각 */
-function cardAnimal(W, H, rad, cardC, pre) {
-  const a = aniOf(); if (!aniOn(a)) return null;
+function cardAnimal(W, H, rad, cardC, pre, A0) {
+  const a = A0 ? Object.assign({}, ANI_DEF, A0) : aniOf(); if (!aniOn(a)) return null;
   const U = Math.pow(W / 190, .55), C = aniColor(a, cardC); let n = 0; const uid = () => `${pre}a${n++}`;
   const tipFor = k => (!a.tip && k !== 'rabbitArc') ? null : a.tipC === 'auto' ? (k === 'fox' && aLum(C) < .3 ? '#1A1A1A' : ['wolf', 'tiger', 'leopard', 'cat'].includes(k) && aLum(C) < .3 ? '#0B0B0C' : ANI_TIPDEF[k]) : a.tipC;
   let back = '', front = '', band = '';
@@ -1977,7 +1977,7 @@ function cardAnimal(W, H, rad, cardC, pre) {
     const k = (pairs.length === 2 ? .82 : 1) * a.esz * .5, gp = e => (ANI_GAP[e] || 22) * k, pw = e => 2 * gp(e) + (ANI_EW[e] || 30) * k;
     const total = pairs.reduce((s, e) => s + pw(e), 0) + (pairs.length === 2 ? a.pg : 0), Wl = W / U;
     let cx = { left: 18 + total / 2, center: Wl / 2, right: Wl - 18 - total / 2 }[a.pos] + a.dx; cx = Math.max(total / 2, Math.min(Wl - total / 2, cx));
-    pairs.forEach((e, i) => { const c = pairs.length === 2 ? (i ? cx + total / 2 - pw(e) / 2 : cx - total / 2 + pw(e) / 2) : cx, gap = gp(e), tc = tipFor(e) || '#1A1A1A';
+    pairs.forEach((e, i) => { const c = pairs.length === 2 ? (i ? cx + total / 2 - pw(e) / 2 : cx - total / 2 + pw(e) / 2) : cx, gap = gp(e), tc = tipFor(e);
       [[-1, c - gap], [1, c + gap]].forEach(([sd, x]) => { const t = `translate(${f2(x * U)},${f2(3 * U)}) scale(${f2(U * 100) / 100})`;
         const join = a.band !== 'none' && a.band !== 'bottom' && (a.bm === 'ear' || aHex(a.bc).toUpperCase() === C.toUpperCase());
         let bk = earSvg(e, sd, C, a, k, tc, false, uid()), fr = earSvg(e, sd, C, a, k, tc, true, uid()); if (join && bk) { fr = bk + fr; bk = ''; }
@@ -4315,6 +4315,8 @@ function lookPick() {
   const L = {}; LOOK_KEYS.forEach(k => L[k] = clone(S[k]));
   delete L.tpl.av; delete L.tpl.cm; delete L.tpl.cmOn;
   L.title = clone(S.title); TITLE_TEXT.forEach(k => delete L.title[k]);
+  if (L.card) L.card.kind = 'none';
+  if (!L.tpl.ani) L.tpl.ani = Object.assign({}, ANI_DEF);
   return L;
 }
 function lookApply(L, msg) {
@@ -4323,6 +4325,9 @@ function lookApply(L, msg) {
     S[k] = deepMerge(DEFAULT[k], Object.assign(clone(L[k]), keep)); });
   if (L.title) { const t = {}; TITLE_TEXT.forEach(k => t[k] = S.title[k]); S.title = deepMerge(DEFAULT.title, Object.assign(clone(L.title), t)); }
   if (typeof migCard === 'function') migCard(S);
+  /* 템플릿에 귀 · 꼬리 · 띠가 담긴 프리셋이면 그것을 마지막에 확실히 씌운다(예전 카드 설정이 덮어쓰지 않게) */
+  if (L.tpl && L.tpl.ani) S.tpl.ani = Object.assign({}, ANI_DEF, clone(L.tpl.ani));
+  if (S.card) S.card.kind = 'none';
   if (typeof ensureFont === 'function') { ensureFont(S.style.font); if (S.title.font !== 'same') ensureFont(S.title.font); }
   persist(); renderAll(); if (msg) toast(msg);
 }
@@ -4386,6 +4391,15 @@ function applyCombo(cb) {
 }
 
 /* ── 미리보기 썸네일: 작은 판 + 배경 + 틀 + 글 줄 ── */
+/* 프리셋 미리보기용 카드: 카드 색 · 둥글기 · 귀 · 꼬리 · 띠를 그대로 작게 */
+let LKN = 0;
+function lookCardSvg(T) {
+  const W = 150, H = 175, rad = T.rad ?? 12, cc = T.cardC || '#F8F8F6', p = 'lk' + (LKN++);
+  const A = typeof cardAnimal === 'function' && T.ani ? cardAnimal(W, H, rad, cc, p, T.ani) : null;
+  if (!A) return '';
+  const E = Math.max(10, A.bleed);
+  return `<svg viewBox="${-E} ${-E} ${W + 2 * E} ${H + 2 * E}" xmlns="http://www.w3.org/2000/svg">${A.back}<rect width="${W}" height="${H}" rx="${rad}" fill="${cc}" stroke="rgba(0,0,0,.08)" stroke-width="2"/>${A.front}<g fill="#000" fill-opacity=".14">${[0, 1, 2, 3].map(i => `<rect x="26" y="${54 + i * 20}" width="${i === 3 ? 58 : 98}" height="6" rx="3"/>`).join('')}</g></svg>`;
+}
 function lookThumb(L) {
   const box = h('div', { class: 'lk-mini' }), bg = L.bg || DEFAULT.bg, base = (L.board && L.board.color) || boardColor();
   box.style.background = base;
@@ -4397,7 +4411,9 @@ function lookThumb(L) {
   if (D.border && D.border.on) box.style.boxShadow = `inset 0 0 0 1.5px ${D.border.color}`;
   if (D.band && D.band.on) box.append(h('i', { class: 'lk-band t', style: { background: D.band.color } }), h('i', { class: 'lk-band b', style: { background: D.band.color } }));
   const fr = L.tpl && L.tpl.id !== 'none' && FRAMES[L.tpl.id] ? L.tpl.id : L.card && L.card.kind !== 'none' && FRAMES[L.card.kind] ? L.card.kind : null;
-  if (fr) box.append(h('span', { class: 'lk-fr', html: tplThumb(fr) }));
+  const cm = fr === 'card' && L.tpl && L.tpl.id === 'card' ? lookCardSvg(L.tpl) : '';
+  if (cm) box.append(h('span', { class: 'lk-fr lk-card', html: cm }));
+  else if (fr) box.append(h('span', { class: 'lk-fr', html: tplThumb(fr) }));
   else { const dark = bg.type === 'design' && ['snowfall'].includes(bg.design.id) || bg.type === 'grad' && /2B3047|0F1626/i.test(JSON.stringify(bg.grad)) || bg.type === 'solid' && luma(bg.solid) < .4;
     box.append(h('span', { class: 'lk-lines' + (dark ? ' dk' : '') }, ...[70, 92, 80, 54].map(w => h('i', { style: { width: w + '%' } })))); }
   return h('div', { class: 'lk-th' }, box);
@@ -4432,7 +4448,7 @@ SHEETS.preset = (B) => {
       ['지우기', () => { if (!confirm(`“${p.name}” 프리셋을 지울까요?`)) return; S.ui.looks = P.filter(x => x !== p); _gcDirty = true; persist(); reopen(); }, 'danger']]));
     strip.append(c); });
   B.append(strip, h('div', { class: 'btn-row' }, h('button', { class: 'btn-sm', onclick: importLooks }, '프리셋 가져오기'), P.length > 1 ? h('button', { class: 'btn-sm', onclick: () => exportLooks(P) }, `모두 내보내기 · ${P.length}`) : ''),
-    h('p', { class: 'hint' }, '프리셋에는 글꼴 · 색 · 배경 · 판 · 템플릿 · 말풍선 모양이 들어가요. 글 · 주석 · 스티커는 그대로예요. 길게 눌러 하나씩 내보내 친구에게 보낼 수 있어요.'));
+    h('p', { class: 'hint' }, '프리셋에는 글꼴 · 색 · 배경 · 판 · 템플릿(카드 색 · 그림자 · 귀 · 꼬리 · 띠) · 말풍선 모양이 들어가요. 글 · 주석 · 스티커는 그대로예요. 길게 눌러 하나씩 내보내 친구에게 보낼 수 있어요.'));
 };
 function saveLook(def) {
   const P = S.ui.looks || (S.ui.looks = []);
