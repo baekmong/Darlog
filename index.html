@@ -940,7 +940,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-26';
+const APP_VER = 'p2d-27';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -2632,7 +2632,7 @@ let MULTI_CHAR = null, MULTI_TH = 'keep';
 function renderMulti() {
   const P = $('#multiPanel'); P.innerHTML = ''; P.hidden = false;
   const onPage = new Set((PAGE.list[PAGE.cur] || []).map(p => p.key)), dias = PARAS.filter(p => p.kind === 'dia' && onPage.has(p.key));
-  if (!charById(MULTI_CHAR)) MULTI_CHAR = (charById(S.ui.lastChar) || S.chars[0]).id;
+  if (!charById(MULTI_CHAR)) { const used = Object.values(S.meta).map(m => m && m.bub && m.bub.char).filter(id => charById(id)); MULTI_CHAR = (charById(S.ui.lastChar) || charById(used[used.length - 1]) || S.chars[0]).id; }
   const all = dias.length && dias.every(p => MULTI.has(p.key));
   P.append(h('div', { class: 'mp-row' }, h('span', { class: 'count' }, `대사 ${MULTI.size}개 골랐어요`),
     h('button', { class: 'btn-sm', onclick: () => { dias.forEach(p => all ? MULTI.delete(p.key) : MULTI.add(p.key)); renderBoard(); renderMulti(); } }, all ? '모두 해제' : '모두 선택'),
@@ -2648,14 +2648,14 @@ function renderMulti() {
       if (mode === 'off') { delete m.bub; return; }
       const cid = mode === 'alt' && i % 2 ? Bc.id : A.id; m.bub = Object.assign({ time: '', read: 0 }, m.bub || {}, { char: cid });
       if (MULTI_TH === 'all') delete m.bub.theme; else if (MULTI_TH !== 'keep') m.bub.theme = MULTI_TH; });
-    S.ui.lastChar = A.id; persist(); endMulti(); renderBoard(); toast(mode === 'off' ? `말풍선 ${sel.length}개를 풀었어요` : `말풍선 ${sel.length}개로 바꿨어요`);
+    S.ui.lastChar = A.id; persist(); endMulti(); renderBoard(); toast(!sel.length ? '고른 대사를 찾지 못했어요 · 글을 고쳤다면 다시 골라 주세요' : mode === 'off' ? `말풍선 ${sel.length}개를 풀었어요` : `${A.name} 말풍선 ${sel.length}개로 바꿨어요`);
   } catch (err) { console.error(err); toast('말풍선 적용 오류: ' + (err && err.message || err), 'err'); } };
   P.append(h('div', { class: 'mp-row' }, h('span', { class: 'count', style: { marginRight: '2px' } }, '모양'),
     ...[['keep', '그대로'], ['all', '전체 따라'], ...THEMES.map(([v, l]) => [v, l])].map(([v, l]) => h('button', { class: 'chip' + (MULTI_TH === v ? ' on' : ''), onclick: () => { MULTI_TH = v; renderMulti(); } }, l))));
-  P.append(h('div', { class: 'btn-row' },
-    h('button', { class: 'btn-sm pri', onclick: () => apply('same') }, '같은 인물로'),
-    h('button', { class: 'btn-sm', onclick: () => apply('alt') }, '왼쪽·오른쪽 번갈아'),
-    h('button', { class: 'btn-sm danger', onclick: () => apply('off') }, '말풍선 풀기')));
+  /* 일부 기기에서 click이 안 오는 경우가 있어 pointerup에서도 한 번만 실행 */
+  let fired = 0; const act = mode => { const now = Date.now(); if (now - fired < 600) return; fired = now; apply(mode); };
+  const B2 = (cls, mode, label) => { const b = h('button', { class: cls, onclick: () => act(mode) }, label); b.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') act(mode); }); return b; };
+  P.append(h('div', { class: 'btn-row' }, B2('btn-sm pri', 'same', '같은 인물로'), B2('btn-sm', 'alt', '왼쪽·오른쪽 번갈아'), B2('btn-sm danger', 'off', '말풍선 풀기')));
 }
 
 function selectNote(id) { SEL_NOTE = id; $$('.note-box', flowEl()).forEach(b => b.classList.toggle('sel', b.dataset.id === id)); hideTalk(); SHEET.tab.note = 'note'; openSheet('note'); }
@@ -4660,7 +4660,7 @@ function appBgLoop(t) {
 let VIEW = 'input';
 function setView(v) {
   if (VIEW === 'input' && v !== 'input') pruneMeta(parse(S.src).filter(p => p.kind !== 'break'));
-  if (v !== 'preview' && typeof LY !== 'undefined' && LY.on) setLy(false);
+  if (typeof LY !== 'undefined' && LY.on) setLy(false);   /* 배치 중에 미리보기 · 입력 탭을 누르면 배치를 끈다 */
   VIEW = v;
   $$('.seg-mode button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
   $('#viewInput').classList.toggle('on', v === 'input'); $('#viewPreview').classList.toggle('on', v === 'preview');
