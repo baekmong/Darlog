@@ -1838,10 +1838,15 @@ const textHtml = t => `<span class="fr-tx" style="left:${f1(t.x)}px;top:${f1(t.y
 function drawFrame(f, fb, P, i) {
   const { sp } = P, F = FRAMES[sp.kind], p = 'fr' + i + sp.kind; let E = 40; const op = sp.who === 'tpl' ? (S.tpl.op ?? 1) : 1;
   const sh = sp.sh === false ? null : sp.sh || (sp.who === 'tpl' && sp.kind !== 'player' ? { dx: 0, dy: 2.4 * P.Wf / 143, sd: 3.2 * P.Wf / 143, col: '#000000', op: .16 } : null);
-  const d = F.dev ? devSvg(sp.kind, P.k, sp.o, p, sh) : flexSvg(sp.kind, P.Wf, P.Hf, sp.o, p, sh);
-  /* 카드 귀 · 꼬리 · 띠: 카드 SVG 안에 같이(뒤 → 카드 → 띠 · 덮는 귀) */
-  const A = (sp.kind === 'card' || sp.kind === 'photo') && typeof cardAnimal === 'function' ? cardAnimal(P.Wf, P.Hf, sp.o.rad ?? Math.max(8, 8 * P.Wf / 143), sp.kind === 'card' ? (sp.o.cardC || '#F8F8F6') : '#FFFFFF', p) : null;
-  if (A) { d.body = A.back + d.body + A.front; E = Math.max(E, A.bleed); }
+  /* 카드 귀 · 꼬리 · 띠: 카드 SVG 안에 같이(카드 그림자 → 뒤 귀 · 꼬리 → 카드 → 띠 · 덮는 귀). 그림자는 따로 먼저 그려 귀 · 꼬리에 드리우지 않게 */
+  const rad = sp.kind === 'card' ? (sp.o.rad ?? Math.max(8, 8 * P.Wf / 143)) : 0;
+  const A = (sp.kind === 'card' || sp.kind === 'photo') && typeof cardAnimal === 'function' ? cardAnimal(P.Wf, P.Hf, rad || Math.max(8, 8 * P.Wf / 143), sp.kind === 'card' ? (sp.o.cardC || '#F8F8F6') : '#FFFFFF', p) : null;
+  const split = A && sh && !F.dev && (A.back || A.front);
+  const d = F.dev ? devSvg(sp.kind, P.k, sp.o, p, sh) : flexSvg(sp.kind, P.Wf, P.Hf, sp.o, p, split ? null : sh);
+  if (A) {
+    const so = split ? `<defs><filter id="${p}sho" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="${f1(sh.sd)}"/><feOffset dx="${f1(sh.dx)}" dy="${f1(sh.dy)}" result="o"/><feFlood flood-color="${sh.col}" flood-opacity="${f1(sh.op)}"/><feComposite in2="o" operator="in"/></filter></defs><rect width="${f1(P.Wf)}" height="${f1(P.Hf)}" rx="${f1(rad)}" filter="url(#${p}sho)"/>` : '';
+    d.body = so + A.back + d.body + A.front; E = Math.max(E, A.bleed);
+  }
   const x = P.X - fb.x, y = P.Y - fb.y;
   const svgOf = inner => `<svg class="fr-svg" viewBox="${-E} ${-E} ${f1(P.Wf + 2 * E)} ${f1(P.Hf + 2 * E)}" style="left:${-E}px;top:${-E}px;width:${f1(P.Wf + 2 * E)}px;height:${f1(P.Hf + 2 * E)}px" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${inner}</svg>`;
   const el = h('div', { class: 'frame-el fr-back', 'data-who': sp.who, 'aria-hidden': 'true', style: { left: f1(x) + 'px', top: f1(y) + 'px', width: f1(P.Wf) + 'px', height: f1(P.Hf) + 'px', opacity: op }, html: svgOf(d.body) + d.texts.map(textHtml).join('') });
