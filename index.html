@@ -676,6 +676,11 @@ body.crop-open{overflow:hidden}
 .btn-reset{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:15px;font-size:12px;font-weight:600;color:var(--sub);background:transparent;border:1px solid rgba(128,128,128,.3);flex:none;white-space:nowrap}
 .btn-reset span{display:flex}
 
+.q-hide{display:none}
+
+#flow .pp.dia{-webkit-touch-callout:none}
+body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:none}
+
 </style>
 </head>
 <body>
@@ -954,7 +959,7 @@ const DEFAULT = {
   pageDeco: {}, stkV: 2,
   pages: { mode: 'manual', sep: false, num: { on: true, style: 'frac', pos: 'bc' } },
   noteStyle: { font: 'same', size: 9, color: null, bgOn: false, bg: '#FFFFFF', arrow: true },
-  fmt: { spoil: 'block', qtext: null },
+  fmt: { spoil: 'block', qtext: null, dq: 'keep' },
   sms: { on: true, style: 'bubble', side: 'R', bg: '#E9E9EB', fg: '#151515', accent: '#5B8DEF', brackets: false, head: true, maxw: 78 },
   hr: { map: { star: 'stars', dash: 'short' }, color: null, weight: 1, gap: 14, sym: 'diamond', symText: '♥', text: '시간이 흐르고' },
   bubble: { showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24 },
@@ -2167,8 +2172,19 @@ let PARAS = [];
 function renderAll() { applyTheme(); renderBoard(); scheduleBg(); }
 /* 문단 단위 서식: 입력 마크다운 값 위에 미리보기에서 고른 값(meta.ps)을 덮는다 */
 function paraStyle(p, m) { const o = (m && m.ps) || {}; return { size: o.size !== undefined ? o.size : (p.size || null), quote: o.quote !== undefined ? o.quote : !!p.quote, center: o.center !== undefined ? o.center : !!p.center }; }
+/* 대사 따옴표 표기: 맨 앞 · 맨 뒤 따옴표를 굽은 따옴표로 / 숨김. 원래 글자는 data-q에 두고 고칠 때 되돌린다 */
+const DQ_OPEN = { '"': '“', '“': '“', '”': '“', "'": '‘', '‘': '‘', '’': '‘' }, DQ_CLOSE = { '"': '”', '“': '”', '”': '”', "'": '’', '‘': '’', '’': '’' };
+function dqWrap(html, mode) {
+  if (!mode || mode === 'keep') return html;
+  const sp = (ch, to) => `<span class="q${mode === 'hide' ? ' q-hide' : ''}" contenteditable="false" data-q="${esc(ch)}">${mode === 'hide' ? '' : to}</span>`;
+  const ent = q => ({ '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&apos;': "'" }[q] || q);
+  html = html.replace(/^((?:<[^>]+>|\s)*)(&quot;|&#39;|&#x27;|&apos;|["“”'‘’])/, (_, a, q) => a + sp(ent(q), DQ_OPEN[ent(q)]));
+  html = html.replace(/(&quot;|&#39;|&#x27;|&apos;|["“”'‘’])((?:<[^>]+>|\s)*)$/, (_, q, a) => sp(ent(q), DQ_CLOSE[ent(q)]) + a);
+  return html;
+}
 function paraBodyHtml(p, m) {
   let tx = (m && m.html != null && htmlText(m.html) === p.text) ? m.html : (p.html || esc(p.text));
+  if (p.kind === 'dia') tx = dqWrap(tx, S.fmt.dq);
   const ps = paraStyle(p, m);
   let out = `<span class="tx${ps.size ? ' sz-' + ps.size : ''}">${tx}</span>`;
   if (p.trans) {
@@ -2427,7 +2443,7 @@ function smsBlock(p, m) {
 /* ═══════════ 미리보기 손대기: 서식 · 대사 누르기 · 여러 개 고르기 ═══════════ */
 let TAP = null;            // 눌러 둔 대사 key
 let MULTI = null;          // Set(key) — 여러 개 고르기 중
-let MULTI_T = 0;
+let MULTI_T = 0, MULTI_TAP = 0, LAST_RANGE = null, LAST_RANGE_T = 0;
 let SEL_NOTE = null;        // 고른 주석 상자 id
 const flowEl = () => $('#flow');
 
@@ -2465,7 +2481,7 @@ function bindFlow() {
   f.addEventListener('pointerup', ndEnd); f.addEventListener('pointercancel', ndEnd);
   f.addEventListener('click', e => {
     if (e.target.closest('.note-box')) return;
-    if (MULTI) { e.preventDefault(); if (Date.now() - MULTI_T < 450) return; const pp = e.target.closest('.pp.dia'); if (pp) toggleMulti(pp.dataset.k); return; }
+    if (MULTI) { e.preventDefault(); if (lpFired) { lpFired = false; return; } if (Date.now() - MULTI_T < 450 || Date.now() - MULTI_TAP < 700) return; const pp = e.target.closest('.pp.dia'); if (pp) toggleMulti(pp.dataset.k); return; }
     const sel = getSelection();
     if (sel && !sel.isCollapsed) return;
     const pp = e.target.closest('.pp');
@@ -2473,21 +2489,28 @@ function bindFlow() {
     if (pp && !pp.classList.contains('hr')) showTalk(pp.dataset.k); else hideTalk();
   });
   /* 길게 눌러 여러 개 고르기 */
-  let lpT = 0, lpXY = null;
-  f.addEventListener('touchstart', e => { if (MULTI) return; const pp = e.target.closest('.pp.dia'); if (!pp) return; lpXY = [e.touches[0].clientX, e.touches[0].clientY];
-    lpT = setTimeout(() => { lpT = 0; const s = getSelection(); if (s && !s.isCollapsed) return; s && s.removeAllRanges(); startMulti(pp.dataset.k); }, 560); }, { passive: true });
+  let lpT = 0, lpXY = null, lpFired = false;
+  f.addEventListener('touchstart', e => { lpFired = false; if (MULTI) return; const pp = e.target.closest('.pp.dia'); if (!pp) return; lpXY = [e.touches[0].clientX, e.touches[0].clientY];
+    /* iOS는 길게 누르면 글자를 먼저 골라 버리므로, 손가락이 움직이지 않았으면 고른 글자를 지우고 바로 여러 개 고르기로 */
+    lpT = setTimeout(() => { lpT = 0; lpFired = true; const s = getSelection(); s && s.removeAllRanges(); $('#fmtBar').hidden = true; startMulti(pp.dataset.k); }, 520); }, { passive: true });
+  /* 여러 개 고르기 중 탭: click이 안 오는 브라우저(iOS)도 있어 touchend에서 직접 처리 */
+  let mtXY = null, mtT = 0;
+  f.addEventListener('touchstart', e => { if (!MULTI) return; mtXY = [e.touches[0].clientX, e.touches[0].clientY]; mtT = Date.now(); }, { passive: true });
+  f.addEventListener('touchend', e => { if (!MULTI || !mtXY) return; const t = e.changedTouches[0], moved = Math.hypot(t.clientX - mtXY[0], t.clientY - mtXY[1]); mtXY = null;
+    if (moved > 10 || Date.now() - mtT > 600 || Date.now() - MULTI_T < 450) return; const pp = (document.elementFromPoint(t.clientX, t.clientY) || e.target).closest('.pp.dia'); if (!pp) return;
+    e.preventDefault(); MULTI_TAP = Date.now(); toggleMulti(pp.dataset.k); });
   f.addEventListener('touchmove', e => { if (lpT && lpXY && Math.hypot(e.touches[0].clientX - lpXY[0], e.touches[0].clientY - lpXY[1]) > 8) { clearTimeout(lpT); lpT = 0; } }, { passive: true });
-  f.addEventListener('touchend', () => { clearTimeout(lpT); lpT = 0; });
+  f.addEventListener('touchend', () => { clearTimeout(lpT); lpT = 0; if (lpFired) { lpFired = false; MULTI_TAP = Date.now(); } });
   document.addEventListener('selectionchange', () => {
     if (!document.body.classList.contains('v-preview') || MULTI) return;
     const s = getSelection();
     const inFlow = s && s.rangeCount && f.contains(s.anchorNode) && !s.isCollapsed;
-    if (inFlow) { $('#fmtBar').hidden = false; hideTalk(); const t = $('#fmtBar [data-fmt=talk]'); if (t) { const r = selRange(); t.hidden = !(r && $$('.pp.dia', f).some(el => r.intersectsNode(el))); } } else $('#fmtBar').hidden = true;
+    if (inFlow) { LAST_RANGE = s.getRangeAt(0).cloneRange(); LAST_RANGE_T = Date.now(); $('#fmtBar').hidden = false; hideTalk(); const t = $('#fmtBar [data-fmt=talk]'); if (t) { const r = selRange(); t.hidden = !(r && $$('.pp.dia', f).some(el => r.intersectsNode(el))); } } else $('#fmtBar').hidden = true;
   });
   $('#fmtBar').addEventListener('mousedown', e => e.preventDefault());
   $('#fmtBar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.fmt === 'color') return fmtColorRow(); if (b.dataset.c) { S.colors.fmt = b.dataset.c; applyFmt('color'); return fmtMainRow(); }
     if (b.dataset.fmt === 'back') return fmtMainRow();
-    if (b.dataset.fmt === 'talk') { const r = selRange(); const ks = r ? $$('.pp.dia', flowEl()).filter(el => r.intersectsNode(el)).map(el => el.dataset.k) : []; getSelection().removeAllRanges(); $('#fmtBar').hidden = true; startMulti(ks); return; }
+    if (b.dataset.fmt === 'talk') { const r = selRange() || (LAST_RANGE && Date.now() - LAST_RANGE_T < 8000 ? LAST_RANGE : null); const ks = r ? $$('.pp.dia', flowEl()).filter(el => r.intersectsNode(el)).map(el => el.dataset.k) : []; getSelection().removeAllRanges(); $('#fmtBar').hidden = true; startMulti(ks); return; }
     if (b.dataset.fmt === 'pick') { const r = selRange(); const saved = r && r.cloneRange(); openPicker(S.colors.fmt, null, ok => { if (!ok || !saved) return; S.colors.fmt = pkHex(); const s = getSelection(); s.removeAllRanges(); s.addRange(saved); applyFmt('color'); fmtMainRow(); }); return; }
     applyFmt(b.dataset.fmt); });
 }
@@ -2533,6 +2556,7 @@ function syncSelectionParas(r) {
 }
 function cleanHtml(el) {
   const c = el.cloneNode(true);
+  $$('.q[data-q]', c).forEach(x => x.replaceWith(document.createTextNode(x.dataset.q)));
   $$('[contenteditable], .pick, .dash', c).forEach(x => x.remove());
   $$('span', c).forEach(sp => { if (!sp.attributes.length) unwrap(sp); });
   return c.innerHTML;
@@ -2662,7 +2686,7 @@ const RESET = {
   font: ['style.font', 'style.size', 'style.lh', 'style.ls'], align: ['style.align', 'style.brk', 'style.gap', 'style.pad', 'style.valign'],
   title: ['title.font', 'title.size', 'title.subSize', 'title.pos', 'title.align', 'title.color', 'title.subColor'],
   color: ['colors', 'fx', 'fmt.qtext'], bg: ['bg', 'deco', 'board.color'], board: ['board'], note: ['noteStyle'],
-  bubble: ['bubble'], sms: ['sms'], hr: ['hr'], fmt: ['fmt.spoil'], card: TPL_RESET, frame: TPL_RESET };
+  bubble: ['bubble'], sms: ['sms'], hr: ['hr'], fmt: ['fmt.spoil', 'fmt.dq'], card: TPL_RESET, frame: TPL_RESET };
 function resetSheet(name) {
   checkpoint();
   const getP = (o, k) => k.split('.').reduce((a, x) => a == null ? a : a[x], o);
@@ -2749,8 +2773,7 @@ const SHEETS = {};
 SHEETS.font = (B) => {
   const [tb, cur] = tabs('font', [['list', '글꼴'], ['size', '크기 · 간격']], 'list'); B.append(tb);
   if (cur === 'size') {
-    B.append(row('크기', slider('style.size', 6, 28, 0.5, px)), row('줄 간격', slider('style.lh', 1.2, 2.4, 0.05, v => (+v).toFixed(2))), row('자간', slider('style.ls', -10, 20, 1, v => (v / 100).toFixed(2) + 'em')),
-      h('p', { class: 'hint' }, '번역 앞 줄표(—)는 꾸미기 › 서식에 있어요.'));
+    B.append(row('크기', slider('style.size', 6, 28, 0.5, px)), row('줄 간격', slider('style.lh', 1.2, 2.4, 0.05, v => (+v).toFixed(2))), row('자간', slider('style.ls', -10, 20, 1, v => (v / 100).toFixed(2) + 'em')));
     return;
   }
   const cat = SHEET.tab.fontCat || '전체';
@@ -3293,6 +3316,7 @@ SHEETS.fmt = (B, R) => {
     row('마크다운', tog('opts.md')), h('p', { class: 'hint' }, '**굵게** ==형광펜== ~~취소선~~ __밑줄__ *기울임* ||가리기||, 줄 앞 # ## -# > ->가운데<-'),
     row('<br>(번역)', tog('opts.brTrans')), h('p', { class: 'hint' }, '원문<br>(번역) 형식으로 붙여 넣으면 괄호를 빼고 번역으로 읽어요. *(번역)* 처럼 감싸거나 다음 줄을 <br>(번역)으로 시작해도 돼요.'),
     row('번역 앞 —', tog('opts.emdash')), h('p', { class: 'hint' }, '번역 줄 맨 앞에 줄표(—)를 붙여요.'),
+    row('대사 따옴표', seg('fmt.dq', [['keep', '그대로'], ['curly', '굽은 “ ”'], ['hide', '안 보이게']])), h('p', { class: 'hint' }, '대사 맨 앞 · 맨 뒤 따옴표만 바꿔요. 입력한 글은 그대로예요.'),
     row('[메시지]', tog('sms.on')), h('p', { class: 'hint' }, '[ ] 로 감싼 줄은 메시지가 돼요. <[왼쪽] · [오른쪽]> 처럼 꺾쇠로 위치를 정해요.'),
     h('div', { class: 'divider' }), h('div', { class: 'sec-t' }, '가리기'),
     row('방식', seg('fmt.spoil', [['block', '막대로 가리기'], ['blur', '흐리게']])),
@@ -4079,7 +4103,7 @@ function drawLySel() {
   else if (s.t === 'para') { B('전체로 옮기기', () => setLyMode('all')); if (!isIdent(S.layout.para[s.k])) { SEP(); B('원래 자리', () => { checkpoint(); delete S.layout.para[s.k]; afterLy(); }); } }
   else if (s.t === 'note') { B('주석 고치기', () => { setLy(false); setView('preview'); if (typeof selectNote === 'function') selectNote(s.id); openSheet('note'); }); }
   else { const st = stkById(s.id); if (!st) return;
-    if (['bubble', 'shape', 'tape', 'player', 'pager', 'script'].includes(st.t)) B('편집', () => editSticker(st));
+    if (['bubble', 'shape', 'tape', 'polar', 'player', 'pager', 'script'].includes(st.t)) B('편집', () => editSticker(st));
     if (st.t === 'img') B('자르기', () => recropSticker(st));
     B(layerName(stkLayerOf(st)) + ' ▾', () => { const Ls = layerList(), n = Ls[(Ls.indexOf(stkLayerOf(st)) + 1) % Ls.length]; checkpoint(); setStkLayer(st, n); afterLy(true); toast('놓는 위치: ' + layerName(n)); });
     B(st.bind ? '묶음 풀기' : '글과 묶기', () => { checkpoint(); setStkBind(st, !st.bind); afterLy(true); toast(st.bind ? '글과 묶었어요. 글을 옮기면 같이 움직여요' : '묶음을 풀었어요. 글을 옮겨도 제자리에 있어요'); }, st.bind ? 'on' : '');
