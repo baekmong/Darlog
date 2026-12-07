@@ -531,7 +531,7 @@ body.ly-on .flow .pick{display:none}
 .ly-mini .sep{width:1px;align-self:stretch;margin:6px 2px;background:var(--line)}
 body.exporting .ly-sel,body.exporting .ly-guide,body.exporting .ly-mini{display:none!important}
 /* 스티커 시트 */
-.stk-tabs{flex-wrap:nowrap;overflow-x:auto}
+.stk-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.stk-tabs::-webkit-scrollbar{display:none}.stk-tabs button{flex:1 0 auto;white-space:nowrap;padding:0 10px}
 .stk-strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
 .stk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .stk-cell{position:relative;flex:0 0 auto;width:62px;height:62px;border-radius:12px;background:var(--sunk);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:9px;color:var(--sub)}
@@ -660,6 +660,9 @@ body.crop-open{overflow:hidden}
 .th-cap b{font-size:14px}.th-cap b span{font-weight:500;color:var(--sub);font-size:12px}
 .th-cap small{font-size:11px;color:var(--sub)}
 .th-dots{display:flex;justify-content:center;gap:5px;margin:2px 0 0}.th-dots i{width:5px;height:5px;border-radius:3px;background:rgba(128,128,128,.35);transition:width .2s}.th-dots i.on{width:14px;background:var(--ink)}
+
+.btn-reset{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:15px;font-size:12px;font-weight:600;color:var(--sub);background:transparent;border:1px solid rgba(128,128,128,.3);flex:none;white-space:nowrap}
+.btn-reset span{display:flex}
 
 </style>
 </head>
@@ -831,7 +834,9 @@ function hex2rgb(h) { h = h.replace('#', ''); if (h.length === 3) h = [...h].map
 function rgb2hex(r, g, b) { return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase(); }
 function rgbaOf(hex, a) { const [r, g, b] = hex2rgb(hex); return `rgba(${r},${g},${b},${a})`; }
 function lum(hex) { const [r, g, b] = hex2rgb(hex).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
-function deepMerge(base, add) { if (add == null || typeof add !== 'object' || Array.isArray(add)) return add === undefined ? base : add; const o = Array.isArray(base) ? [] : { ...base }; for (const k in add) o[k] = (base && typeof base[k] === 'object' && !Array.isArray(base[k]) && base[k] !== null) ? deepMerge(base[k], add[k]) : add[k]; return o; }
+/* 기본값(base)은 복사해서 쓴다 — 결과를 고쳐도 DEFAULT가 바뀌지 않게 */
+const _cl = v => v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+function deepMerge(base, add) { if (add == null || typeof add !== 'object' || Array.isArray(add)) return add === undefined ? _cl(base) : add; const o = Array.isArray(base) ? [] : { ..._cl(base) }; for (const k in add) o[k] = (base && typeof base[k] === 'object' && !Array.isArray(base[k]) && base[k] !== null) ? deepMerge(base[k], add[k]) : add[k]; return o; }
 /* 이미지 파일 → 줄인 dataURL */
 function readImage(file, max = 1600, type = 'image/jpeg', q = 0.86) {
   return new Promise((res, rej) => {
@@ -945,7 +950,7 @@ const DEFAULT = {
   meta: {},
   layout: { mode: 'all', snap: true, txt: { dx: 0, dy: 0, r: 0, s: 1 }, para: {} },
   stickers: [],
-  tpl: { id: 'none', bezel: 'black', cardC: '#F8F8F6', feedC: '#FFFFFF', op: 1, fit: 'shrink', fill: true, av: null, cmOn: false, cm: [{ n: '', t: '' }], shd: { on: true, a: .35, ang: 180, dist: 4, sc: '#000000' }, ani: { ear: 'none', tail: 'none', band: 'none' }, g: { m: 50, pad: 35, w: 1, h: 'auto' }, tx: { day: '오늘', time: '오후 8:15', name: '달', uid: '@moon · 2시간', n1: '3', n2: '12', n3: '128', fid: 'moon.log', likes: '좋아요 128개', cap: '' } },
+  tpl: { id: 'none', bezel: 'black', pc: '#161616', cardC: '#F8F8F6', feedC: '#FFFFFF', op: 1, fit: 'shrink', fill: true, av: null, cmOn: false, cm: [{ n: '', t: '' }], shd: { on: true, a: .35, ang: 180, dist: 4, sc: '#000000' }, ani: { ear: 'none', tail: 'none', band: 'none' }, g: { m: 50, pad: 35, w: 1, h: 'auto' }, tx: { day: '오늘', time: '오후 8:15', name: '달', uid: '@moon · 2시간', n1: '3', n2: '12', n3: '128', fid: 'moon.log', likes: '좋아요 128개', cap: '', song: '', artist: '' } },
   card: { kind: 'none', c: '#FBFBF9', ani: { ear: 'none', tail: 'none', band: 'none' }, sh: true, a: .45, ang: 135, dist: 10, sc: '#000000', g: { m: 28, pad: 24, w: 1, h: 'auto' } },
   ui: { theme: 'system', anim: true, favFonts: [], recent: [], lastChar: null, presets: [], looks: [], noFmtWarn: false, docId: null, lastBackup: null, intro: false, seenIntro: false, myStk: [], recentStk: [], favStk: [], stkOpt: {}, fold: {} },
 };
@@ -1583,6 +1588,17 @@ function shapeModel(o, W, H) { const { kind = 'round', fill = '#F3DDD8', line = 
   return { vw: w, vh: h, body: `<g opacity="${op}">${g}</g>`, texts: [] }; }
 
 /* ── 내 스티커 (PNG) ── */
+/* ── 폴라로이드: 가로 · 세로를 따로 늘릴 수 있고, 사진은 비율 그대로 꽉 채움(확대 · 위치 조절) ── */
+function polarModel(o, id, W, H) { const w = Math.max(20, W || 100), hh = Math.max(24, H || 122), { c = '#FFFFFF', cap = '', f = 'nanum-pen', tc = '#3A3A38', z = 1, px = .5, py = .5, ar = 1 } = o;
+  const b = Math.min(w, hh) * .065, bb = Math.max(b * 3.2, Math.min(w, hh) * .2), pw = w - 2 * b, ph = Math.max(4, hh - b - bb), src = o.id && IMG[o.id];
+  let ph0 = `<rect x="${f1(b)}" y="${f1(b)}" width="${f1(pw)}" height="${f1(ph)}" fill="${lum(c) < .3 ? '#2C2C2E' : '#E7E5E0'}"/>`;
+  if (src) { const k = Math.max(pw / 1, ph / ar) * Math.max(1, z), dw = k, dh = k * ar, x = b + (pw - dw) * px, y = b + (ph - dh) * py;
+    ph0 = `<clipPath id="${id}p"><rect x="${f1(b)}" y="${f1(b)}" width="${f1(pw)}" height="${f1(ph)}"/></clipPath><g clip-path="url(#${id}p)">${ph0}<image href="${src}" xlink:href="${src}" x="${f1(x)}" y="${f1(y)}" width="${f1(dw)}" height="${f1(dh)}" preserveAspectRatio="none"/></g>`; }
+  else { const cx = b + pw / 2, cy = b + ph / 2, r = Math.min(pw, ph) * .1; ph0 += `<path d="M${f1(cx)} ${f1(cy - r)}v${f1(2 * r)}M${f1(cx - r)} ${f1(cy)}h${f1(2 * r)}" stroke="${lum(c) < .3 ? '#8A8A86' : '#A9A59D'}" stroke-width="${f1(Math.max(1.2, r * .22))}" stroke-linecap="round"/>`; }
+  if (cap) ensureFont(f);
+  const fs = Math.min(bb * .42, w * .085);
+  return { vw: w, vh: hh, sh: 1, body: `<rect width="${f1(w)}" height="${f1(hh)}" fill="${c}"/>${ph0}<rect x="${f1(b)}" y="${f1(b)}" width="${f1(pw)}" height="${f1(ph)}" fill="none" stroke="rgba(0,0,0,.08)" stroke-width=".6"/>`,
+    texts: cap ? [{ x: f1(w / 2), y: f1(b + ph + (bb - b) / 2 + b * .5 + fs * .35), t: cap, s: f1(fs), f: famCss(f), c: tc, a: 'middle' }] : [] }; }
 function imgModel(o) { const src = IMG[o.id] || ''; return { vw: 100, vh: 100 * (o.ar || 1), texts: [], body: src ? `<image href="${src}" xlink:href="${src}" width="100" height="${f1(100 * (o.ar || 1))}" preserveAspectRatio="none"/>` : '<rect width="100" height="100" fill="#E9E9E6"/>' }; }
 
 function stkModel(st, w, h) {
@@ -1598,17 +1614,19 @@ function stkModel(st, w, h) {
     case 'pager': return pagerModel(o);
     case 'shape': return shapeModel(o, w ?? st.w, h ?? st.h);
     case 'img': return imgModel(o);
+    case 'polar': return polarModel(o, id, w ?? st.w, h ?? st.h);
   }
   return { vw: 10, vh: 10, body: '', texts: [] };
 }
-const STK_NAME = { deco: o => (DECO[o.k] || {}).name || '장식', pixel: o => (PIXELS[o.k] || {}).name || '픽셀', clip: () => '클립', tape: () => '테이프', bubble: () => '말풍선', script: o => o.txt || '필기체', player: o => o.t || '플레이어', pager: o => '삐삐 ' + (o.num || ''), shape: o => ({ rect: '사각형', round: '둥근 사각형', circle: '원', tri: '삼각형', star: '별', heart: '하트', line: '선', arrow: '화살표' })[o.kind] || '도형', img: () => '내 스티커' };
+const STK_NAME = { deco: o => (DECO[o.k] || {}).name || '장식', pixel: o => (PIXELS[o.k] || {}).name || '픽셀', clip: () => '클립', tape: () => '테이프', bubble: () => '말풍선', script: o => o.txt || '필기체', player: o => o.t || '플레이어', polar: o => '폴라로이드', pager: o => '삐삐 ' + (o.num || ''), shape: o => ({ rect: '사각형', round: '둥근 사각형', circle: '원', tri: '삼각형', star: '별', heart: '하트', line: '선', arrow: '화살표' })[o.kind] || '도형', img: () => '내 스티커' };
 const stkName = st => (STK_NAME[st.t] || (() => '스티커'))(st.o || {});
 function textSvg(t) { return `<text x="${t.x}" y="${t.y}" font-size="${t.s}" font-family="${esc(t.f)}" font-weight="${t.w || 400}" fill="${t.c}" text-anchor="${t.a || 'start'}"${t.sh ? ' style="text-shadow:1px 2px 0 rgba(0,0,0,.18)"' : ''}>${esc(t.t)}</text>`; }
 /* 화면용 SVG */
 function stkSvg(st, w, h) { const m = stkModel(st, w, h); return `<svg viewBox="0 0 ${f1(m.vw)} ${f1(m.vh)}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-hidden="true">${m.body}${m.texts.map(textSvg).join('')}</svg>`; }
 /* 새 스티커의 기본 크기 (판 너비 기준) */
 function stkDefaultSize(t, o) { const W = S.board.width, m = stkModel({ id: 0, t, o, w: W * .34, h: W * .34 }, W * .34, W * .34);
-  const frac = { deco: .2, pixel: .18, clip: .07, tape: .3, bubble: .44, script: .62, player: o.shape === 'tall' ? .32 : .68, pager: .6, shape: .34, img: .3 }[t] || .3;
+  const frac = { deco: .2, pixel: .18, clip: .07, tape: .3, bubble: .44, script: .62, player: o.shape === 'tall' ? .32 : .68, pager: .6, shape: .34, img: .3, polar: .36 }[t] || .3;
+  if (t === 'polar') return { w: W * .36, h: W * .36 * 1.22 };
   if (t === 'shape') { const ln = o.kind === 'line' || o.kind === 'arrow'; return { w: W * (ln ? .5 : .34), h: ln ? Math.max(12, (o.sw || 2) * 6) : W * .34 }; }
   const w = W * frac; return { w, h: w * m.vh / m.vw }; }
 const stkShadowCss = n => n === 2 ? 'drop-shadow(0 6px 10px rgba(0,0,0,.22))' : n === 1 ? 'drop-shadow(0 5px 12px rgba(0,0,0,.13))' : '';
@@ -1645,7 +1663,7 @@ function renderStickers() {
 }
 function placeSticker(st) { const el = $(`.stk[data-id="${st.id}"]`); if (!el) return renderStickers(); const o = inFlow(st) ? midOff() : { x: 0, y: 0 };
   Object.assign(el.style, { left: f1(st.x - st.w / 2 - o.x) + 'px', top: f1(st.y - st.h / 2 - o.y) + 'px', width: f1(st.w) + 'px', height: f1(st.h) + 'px', transform: `rotate(${f1(st.r || 0)}deg)` });
-  if (st.t === 'shape' || st.t === 'tape' || inFlow(st)) el.innerHTML = stkInner(st, inFlow(st)); }
+  if (st.t === 'shape' || st.t === 'tape' || st.t === 'polar' || inFlow(st)) el.innerHTML = stkInner(st, inFlow(st)); }
 
 /* 저장: 캔버스에 직접 그린다 (그림은 SVG → 이미지, 글자는 fillText) */
 async function drawStickers(cx, layer, SC) {
@@ -1668,7 +1686,7 @@ async function drawStickers(cx, layer, SC) {
   }
 }
 /* 스티커가 쓰는 이미지 id (정리 · 백업에서 지우지 않도록) */
-function stkRefs(st) { return (st && st.stickers || []).flatMap(s => s.t === 'img' ? [s.o.id, s.o.src] : s.t === 'player' ? [s.o.art] : []).filter(Boolean); }
+function stkRefs(st) { return (st && st.stickers || []).flatMap(s => s.t === 'img' ? [s.o.id, s.o.src] : s.t === 'player' ? [s.o.art] : s.t === 'polar' ? [s.o.id] : []).filter(Boolean); }
 
 /* ═══════════ 템플릿 · 카드 (2-C) ═══════════
    - 판 템플릿(S.tpl)과 카드(S.card)는 같은 틀 그림을 쓴다. 둘 다 글(#flow) 안에 들어가 배치 모드에서 글과 함께 옮기고 · 키우고 · 돌린다
@@ -1688,6 +1706,10 @@ const IC24 = {
   repost: '<path d="M17 2.5l3.5 3.5L17 9.5M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5M7 21.5 3.5 18 7 14.5M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5"/>',
   share: '<path d="M12 3v13M7 8l5-5 5 5M4 21h16"/>',
 };
+/* 피드 아래 아이콘: 말풍선 · 비행기 · 북마크를 하트 크기(높이 13.5, 가운데 12,13.25)에 맞춘다 */
+const IC_FIT = { bubble: [.77, 12, 11.75], send: [.72, 12.25, 12], mark: [.75, 12, 12] };
+const icF = (k, x, y, s, c, sw = 1.9) => { const F = IC_FIT[k]; if (!F) return ic(k, x, y, s, c, sw); const [f, cx, cy] = F;
+  return `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(s / 24)})" fill="none" stroke="${c}" stroke-width="${f1(sw / f)}" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12 13.25) scale(${f}) translate(${-cx} ${-cy})">${IC24[k]}</g></g>`; };
 const ic = (k, x, y, s, c, sw = 1.9) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(s / 24)})" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${IC24[k]}</g>`;
 const DEV_DEFS = p => `<linearGradient id="${p}cb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6E7E9"/><stop offset=".08" stop-color="#CFD1D4"/><stop offset=".55" stop-color="#B7BABE"/><stop offset="1" stop-color="#9DA0A5"/></linearGradient>
 <linearGradient id="${p}cbz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".10"/><stop offset=".06" stop-color="#000" stop-opacity="0"/><stop offset=".94" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>
@@ -1738,7 +1760,7 @@ ${ic('reply', 28 * u, ay - 4 * u, 8 * u, '#8A8A84', 1.8)}${ic('repost', 56 * u, 
 <circle cx="${f1(10 * u)}" cy="${f1(10 * u)}" r="${f1(5.6 * u)}" fill="none" stroke="url(#${p}ig)" stroke-width="${f1(1.2 * u)}"/>${avatarSvg(p, 10 * u, 10 * u, 4 * u)}
 <g fill="#1A1A1A"><circle cx="${f1(W - 14 * u)}" cy="${f1(10 * u)}" r="${f1(.8 * u)}"/><circle cx="${f1(W - 11 * u)}" cy="${f1(10 * u)}" r="${f1(.8 * u)}"/><circle cx="${f1(W - 8 * u)}" cy="${f1(10 * u)}" r="${f1(.8 * u)}"/></g>
 <rect y="${f1(20 * u)}" width="${f1(W)}" height="${f1(y0 - 20 * u)}" fill="${o.feedC || '#FFFFFF'}"/>
-${ic('heart', 4 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}${ic('bubble', 16 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}${ic('send', 28 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}${ic('mark', W - 13 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}`;
+${ic('heart', 4 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}${icF('bubble', 15 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}${icF('send', 26 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}${icF('mark', W - 13 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}`;
     T(18 * u, 12 * u, o.tx.fid, 5 * u, 700, '#1A1A1A');
     T(4.5 * u, y0 + 19.5 * u, o.tx.likes, 4.6 * u, 700, '#1A1A1A');
     let y = y0 + 26.5 * u; if (o.tx.fid || o.tx.cap) { T(4.5 * u, y, o.tx.fid, 4.4 * u, 700, '#1A1A1A'); T(4.5 * u + Math.max(3, [...(o.tx.fid || '')].length * 2.6 + 2) * u, y, o.tx.cap, 4.4 * u, 400, '#1A1A1A'); }
@@ -1748,16 +1770,17 @@ ${ic('heart', 4 * u, y0 + 3 * u, 9 * u, '#1A1A1A')}${ic('bubble', 16 * u, y0 + 3
 }
 /* 기기 틀: v2 시안 167×223 좌표 그대로 */
 const DEV_SVG = {
-  player: () => `<rect width="167" height="223" fill="#161616"/><path d="M13 9l4 4 4-4" fill="none" stroke="#FFF" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="146" cy="11" r=".9" fill="#FFF"/><circle cx="150" cy="11" r=".9" fill="#FFF"/><circle cx="154" cy="11" r=".9" fill="#FFF"/>
-<rect x="27" y="26" width="113" height="113" rx="2" fill="#232323"/>
-<path d="M146 150.5c-1-1-2.8-.5-2.8 1.1 0 1.8 2.8 3.6 2.8 3.6s2.8-1.8 2.8-3.6c0-1.6-1.8-2.1-2.8-1.1z" fill="#FFF"/>
-<rect x="22" y="163" width="123" height="1.6" rx=".8" fill="#4A4A4A"/><circle cx="24" cy="163.8" r="2.4" fill="#FFF"/>
-<path d="M20 182h3l5 6h3M20 188h3l5-6h3" fill="none" stroke="#FFF" stroke-width=".9" stroke-linecap="round"/>
-<path d="M52 180v10M61 180v10l-8-5z" fill="#FFF" stroke="#FFF" stroke-width="1.2" stroke-linejoin="round"/><circle cx="83.5" cy="185" r="10" fill="#FFF"/><path d="M80.5 180.5v9l7-4.5z" fill="#161616"/>
-<path d="M115 180v10M106 180v10l8-5z" fill="#FFF" stroke="#FFF" stroke-width="1.2" stroke-linejoin="round"/>
-<path d="M138 183v-1.5a1.5 1.5 0 0 1 1.5-1.5h6l-1.5-1.5M147 187v1.5a1.5 1.5 0 0 1-1.5 1.5h-6l1.5 1.5" fill="none" stroke="#FFF" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="20" y="205" width="5" height="6" rx=".6" fill="none" stroke="#FFF" stroke-width=".8"/><path d="M140 205h7M142 208h5M140 211h7" stroke="#FFF" stroke-width=".8" stroke-linecap="round"/>`,
+  player: (p, F, o) => { const K = plCol(o);
+    return `<rect width="167" height="223" fill="${K.bg}"${K.dk || o.fill !== false ? '' : ' stroke="rgba(0,0,0,.12)" stroke-width=".6"'}/><path d="M13 9l4 4 4-4" fill="none" stroke="${K.fg}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="146" cy="11" r=".9" fill="${K.fg}"/><circle cx="150" cy="11" r=".9" fill="${K.fg}"/><circle cx="154" cy="11" r=".9" fill="${K.fg}"/>
+<rect x="27" y="26" width="113" height="113" rx="2" fill="${K.slot}"/>
+<path d="M146 150.5c-1-1-2.8-.5-2.8 1.1 0 1.8 2.8 3.6 2.8 3.6s2.8-1.8 2.8-3.6c0-1.6-1.8-2.1-2.8-1.1z" fill="${K.fg}"/>
+<rect x="22" y="163" width="123" height="1.6" rx=".8" fill="${K.bar}"/><circle cx="24" cy="163.8" r="2.4" fill="${K.fg}"/>
+<path d="M20 182h3l5 6h3M20 188h3l5-6h3" fill="none" stroke="${K.fg}" stroke-width=".9" stroke-linecap="round"/>
+<path d="M52 180v10M61 180v10l-8-5z" fill="${K.fg}" stroke="${K.fg}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="83.5" cy="185" r="10" fill="${K.fg}"/><path d="M80.5 180.5v9l7-4.5z" fill="${K.bg}"/>
+<path d="M115 180v10M106 180v10l8-5z" fill="${K.fg}" stroke="${K.fg}" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M138 183v-1.5a1.5 1.5 0 0 1 1.5-1.5h6l-1.5-1.5M147 187v1.5a1.5 1.5 0 0 1-1.5 1.5h-6l1.5 1.5" fill="none" stroke="${K.fg}" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="20" y="205" width="5" height="6" rx=".6" fill="none" stroke="${K.fg}" stroke-width=".8"/><path d="M140 205h7M142 208h5M140 211h7" stroke="${K.fg}" stroke-width=".8" stroke-linecap="round"/>`; },
   cam: (p, F) => `<rect x="108" y="61" width="20" height="6" rx="2.5" fill="#BEC0C4" stroke="#8E9196" stroke-width=".5"/><rect x="134" y="62" width="11" height="5" rx="2" fill="#C9CBCE" stroke="#8E9196" stroke-width=".5"/>
 <g${F}><rect x="7" y="65" width="153" height="98" rx="11" fill="url(#${p}cb)"/></g><rect x="7" y="65" width="153" height="98" rx="11" fill="url(#${p}brush)"/><rect x="7" y="65" width="153" height="98" rx="11" fill="url(#${p}cbz)"/>
 <rect x="7.5" y="65.5" width="152" height="97" rx="10.5" fill="none" stroke="#FFF" stroke-opacity=".65" stroke-width=".8"/><rect x="7" y="65" width="153" height="98" rx="11" fill="none" stroke="#7F8287" stroke-opacity=".55" stroke-width=".6"/>
@@ -1782,14 +1805,23 @@ const DEV_SVG = {
 <rect x="64.5" y="205" width="38" height="2.6" rx="1.3" fill="#111"/>`; },
 };
 const DEV_OVER = { cam: p => `<rect x="17" y="82" width="88" height="70" fill="url(#${p}gl2)"/><rect x="17" y="82" width="88" height="70" fill="none" stroke="#1C1D1F" stroke-width="1.2"/>` };
-const DEV_TEXTS = { player: () => [[22, 172, '0:00', 4.6, 400, '#BDBDBD'], [145, 172, '-3:14', 4.6, 400, '#BDBDBD', 'end']],
+/* 플레이어 몸체 색: 어두우면 흰 아이콘, 밝으면 검은 아이콘 */
+function plCol(o) { const bg = (o && o.pc) || '#161616', dk = lum(bg) < .3, sh = (k) => { const [r, g, b] = hex2rgb(bg); return dk ? rgb2hex(r + (255 - r) * k, g + (255 - g) * k, b + (255 - b) * k) : rgb2hex(r * (1 - k), g * (1 - k), b * (1 - k)); };
+  return { bg, dk, fg: dk ? '#FFFFFF' : '#1A1A1A', slot: sh(.05), bar: sh(dk ? .2 : .16), tx: dk ? '#BDBDBD' : '#8A8A86' }; }
+/* 플레이어 노래 제목 · 가수: 앨범 칸 아래, 하트 왼쪽까지(길면 …) */
+/* 글자 폭 어림(한글 · 한자 1, 영문 · 숫자 0.56, 공백 0.3)으로 n칸까지 */
+const cutT = (v, n) => { const a = [...(v || '')], wd = c => /\s/.test(c) ? .3 : /[\u1100-\u11FF\u3000-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/.test(c) ? 1 : .56; let w = 0, i = 0; for (; i < a.length; i++) { w += wd(a[i]); if (w > n) break; } return i < a.length ? a.slice(0, Math.max(1, i - 1)).join('') + '…' : a.join(''); };
+const DEV_TEXTS = { player: o => { const K = plCol(o), tx = (o && o.tx) || {}, L = [[22, 172, '0:00', 4.6, 400, K.tx], [145, 172, '-3:14', 4.6, 400, K.tx, 'end']];
+    if (tx.song) L.push([22, tx.artist ? 150.5 : 154, cutT(tx.song, 17), 6.4, 700, K.fg]);
+    if (tx.artist) L.push([22, tx.song ? 158.5 : 154, cutT(tx.artist, 23), 4.8, 400, K.tx]);
+    return L; },
   cam: () => [[120.5, 76, 'W', 4, 400, '#55585D'], [144, 76, 'T', 4, 400, '#55585D'], [122, 104.4, 'MENU', 2.9, 400, '#5F6267', 'middle'], [138, 121.6, 'FUNC', 2.6, 400, '#5F6267', 'middle'], [138, 124.4, 'SET', 2.6, 400, '#5F6267', 'middle']],
   phone: () => [[46.5, 23, '9:41', 4.8, 700, '#111111']] };
 function devSvg(kind, k, o, p, sh) { const [cx0, cy0] = FRAMES[kind].crop, shId = p + 'sh';
   const F = sh ? ` filter="url(#${shId})"` : '', shf = sh ? shFilter(shId, sh.dx / k, sh.dy / k, sh.sd / k, sh.col, sh.op) : '';
   const tr = `translate(${f1(-cx0 * k)} ${f1(-cy0 * k)}) scale(${f1(k)})`;
   return { body: `<defs>${DEV_DEFS(p)}${shf}</defs><g transform="${tr}"${kind === 'player' ? F : ''}>${DEV_SVG[kind](p, kind === 'player' ? '' : F, o)}</g>`, over: DEV_OVER[kind] ? `<defs>${DEV_DEFS(p + 'o')}</defs><g transform="${tr}">${DEV_OVER[kind](p + 'o')}</g>` : '',
-    texts: (DEV_TEXTS[kind] ? DEV_TEXTS[kind]() : []).map(([x, y, t, s, w, c, a]) => ({ x: (x - cx0) * k, y: (y - cy0) * k, t, s: s * k, w, c, a })) }; }
+    texts: (DEV_TEXTS[kind] ? DEV_TEXTS[kind](o) : []).map(([x, y, t, s, w, c, a]) => ({ x: (x - cx0) * k, y: (y - cy0) * k, t, s: s * k, w, c, a })) }; }
 
 /* ── 두 겹(판 템플릿 → 카드)의 자리 계산 ── */
 const FRAME_G = { tpl: { m: 50, pad: 35, w: 1, h: 'auto' }, card: { m: 28, pad: 24, w: 1, h: 'auto' } };
@@ -1844,7 +1876,7 @@ function renderFrames() {
     if (P.auto) { P.Y = box.y - P.pad - P.hd; P.Hf = box.h + 2 * P.pad + P.hd + P.ft; }
     drawFrame(f, fb, P, i); box = { y: P.Y - (P.m || 0), h: P.Hf + 2 * (P.m || 0) }; }
   /* 플레이어 템플릿: 판 전체를 어둡게 채움(배경 대신) */
-  if (S.tpl.id === 'player' && S.tpl.fill !== false && back) back.innerHTML = `<div style="position:absolute;inset:0;background:#161616;opacity:${S.tpl.op ?? 1}"></div>`;
+  if (S.tpl.id === 'player' && S.tpl.fill !== false && back) back.innerHTML = `<div style="position:absolute;inset:0;background:${plCol(S.tpl).bg};opacity:${S.tpl.op ?? 1}"></div>`;
 }
 const textHtml = t => `<span class="fr-tx" style="left:${f1(t.x)}px;top:${f1(t.y - t.s * .86)}px;font-size:${f1(t.s)}px;font-weight:${t.w || 400};color:${t.c};${t.a === 'middle' ? 'transform:translateX(-50%);' : t.a === 'end' ? 'transform:translateX(-100%);' : ''}">${esc(t.t)}</span>`;
 function drawFrame(f, fb, P, i) {
@@ -1869,14 +1901,14 @@ function frameBoxes() { return $$('#flow > .fr-back').map(rawBox); }
 /* 예전 함수 이름 유지 */
 function renderTpl() {}
 function renderCard() { renderFrames(); }
-async function drawTpl(cx, layer, SC) { if (layer !== 'back' || S.tpl.id !== 'player' || S.tpl.fill === false || !tplOn()) return; cx.save(); cx.globalAlpha = S.tpl.op ?? 1; cx.fillStyle = '#161616'; cx.fillRect(0, 0, cx.canvas.width, cx.canvas.height); cx.restore(); }
+async function drawTpl(cx, layer, SC) { if (layer !== 'back' || S.tpl.id !== 'player' || S.tpl.fill === false || !tplOn()) return; cx.save(); cx.globalAlpha = S.tpl.op ?? 1; cx.fillStyle = plCol(S.tpl).bg; cx.fillRect(0, 0, cx.canvas.width, cx.canvas.height); cx.restore(); }
 
 /* 카드 그림자: v2 카드 꾸미기 시안 기본값(진하기 45% · 135° · 10px) = 7px 7px 18px rgba(0,0,0,.20) */
 function cardShadow(c) { if (!c.sh) return null; const t = (c.ang - 90) * Math.PI / 180; return { dx: Math.cos(t) * c.dist, dy: Math.sin(t) * c.dist, sd: c.dist * .9, col: c.sc || '#000000', op: (c.a ?? .45) * .45 }; }
 /* 칸 색에 맞춰 글색: 'light'(어두운 칸) · 'dark'(밝은 칸) · null */
 function slotInk() {
   const c = cardOn(); if (c) return c.kind === 'player' ? 'light' : c.kind === 'card' ? (lum(c.c || '#FFFFFF') < .2 ? 'light' : 'dark') : 'dark';
-  const t = tplOn(); if (!t) return null; if (t.id === 'player') return 'light';
+  const t = tplOn(); if (!t) return null; if (t.id === 'player') return plCol(t).dk ? 'light' : 'dark';
   if (t.id === 'card') return lum(t.cardC || '#F8F8F6') < .2 ? 'light' : 'dark'; if (t.id === 'feed') return lum(t.feedC || '#FFFFFF') < .2 ? 'light' : 'dark'; return 'dark';
 }
 function applySlotInk() { const f = $('#flow'), m = slotInk(), K = ['--c-dia', '--c-narr', '--c-trans', '--c-ttl', '--c-sub', '--c-line'];
@@ -2596,6 +2628,7 @@ function openSheet(name, keep) {
   $('#sheet').classList.toggle('tall', ['bubble', 'save', 'settings', 'library', 'mdhelp', 'sms', 'preset'].includes(name));
   SHEETS[name](body, $('#sheetHeadR'));
   foldSecs(body, name);
+  if (RESET[name]) $('#sheetHeadR').prepend(h('button', { class: 'btn-reset', title: '기본값으로', onclick: () => resetSheet(name) }, h('span', { html: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.8h2.8"/></svg>' }), '초기화'));
   $('#sheet').hidden = false; document.body.classList.add('sheet-open');
   $$('#dock button').forEach(b => b.classList.toggle('on', b.dataset.sheet === name));
   if (keep) body.scrollTop = sc;
@@ -2603,6 +2636,29 @@ function openSheet(name, keep) {
 }
 function closeSheet() { if (typeof clearNoteSel === 'function') clearNoteSel(); const wasSet = SHEET.cur === 'settings'; SHEET.cur = null; if (wasSet && typeof moonFace === 'function') setTimeout(moonFace, 0); $('#sheet').hidden = true; document.body.classList.remove('sheet-open'); $$('#dock button').forEach(b => b.classList.remove('on')); }
 const reopen = () => SHEET.cur && openSheet(SHEET.cur, true);
+/* 꾸미기 전체 초기화: 글 · 제목 글자 · 주석 · 스티커 · 템플릿 글자(프사 · 댓글 · 문구)는 남긴다 */
+function resetAllDeco() {
+  for (const k of ['style', 'colors', 'fx', 'board', 'bg', 'deco', 'noteStyle', 'hr', 'bubble', 'sms', 'card']) S[k] = deepMerge(DEFAULT[k], {});
+  const t = S.title || {}, keepT = {}; TITLE_TEXT.forEach(k => { if (k in t) keepT[k] = t[k]; }); S.title = deepMerge(DEFAULT.title, keepT);
+  const T = S.tpl || {}; S.tpl = deepMerge(DEFAULT.tpl, { tx: T.tx, av: T.av, cm: T.cm, cmOn: T.cmOn });
+  S.fmt = deepMerge(DEFAULT.fmt, {}); S.pageDeco = {};
+  ensureFont(S.style.font);
+}
+/* 메뉴별 초기화: 그 메뉴가 바꾸는 설정만 기본값으로(글 · 제목 글자 · 스티커는 그대로). 되돌리기로 돌아갈 수 있음 */
+const TPL_RESET = ['tpl.shd', 'tpl.ani', 'tpl.g', 'tpl.cardC', 'tpl.feedC', 'tpl.pc', 'tpl.op', 'tpl.fit', 'tpl.fill', 'tpl.bezel'];
+const RESET = {
+  font: ['style.font', 'style.size', 'style.lh', 'style.ls'], align: ['style.align', 'style.brk', 'style.gap', 'style.pad', 'style.valign'],
+  title: ['title.font', 'title.size', 'title.subSize', 'title.pos', 'title.align', 'title.color', 'title.subColor'],
+  color: ['colors', 'fx', 'fmt.qtext'], bg: ['bg', 'deco', 'board.color'], board: ['board'], note: ['noteStyle'],
+  bubble: ['bubble'], sms: ['sms'], hr: ['hr'], fmt: ['fmt.spoil'], card: TPL_RESET, frame: TPL_RESET };
+function resetSheet(name) {
+  checkpoint();
+  const getP = (o, k) => k.split('.').reduce((a, x) => a == null ? a : a[x], o);
+  RESET[name].forEach(k => { const ks = k.split('.'), last = ks.pop(), par = ks.reduce((a, x) => a[x] = a[x] || {}, S), v = getP(DEFAULT, k); par[last] = v === undefined ? undefined : JSON.parse(JSON.stringify(v)); });
+  if (RESET[name] === TPL_RESET && FRAMES[S.tpl.id]) { const dv = FRAMES[S.tpl.id].dev; S.tpl.g = { m: dv ? 24 : 50, pad: dv ? 16 : 35, w: 1, h: 'auto' }; }
+  if (name === 'font') ensureFont(S.style.font);
+  persist(); renderAll(); reopen(); toast('기본값으로 되돌렸어요 — 되돌리기로 돌아가요');
+}
 /* 메뉴 안 묶음 접기 · 펴기: 같은 칸에 제목(.sec-t)이 둘 이상이면 제목을 눌러 접는다. 처음엔 첫 묶음만 펼침, 상태는 S.ui.fold에 기억 */
 const FOLD_SKIP = ['sticker', 'shape', 'layers', 'preset', 'mdhelp', 'library'];
 function foldSecs(body, name) {
@@ -2933,7 +2989,8 @@ SHEETS.settings = (B) => {
     h('p', { class: 'hint' }, '앱 뒤 배경이 천천히 흘러가요. 기기에서 동작 줄이기를 켜 두면 멈춰 있어요.'),
     h('div', { class: 'divider' }),
     h('div', { class: 'btn-row' }, h('button', { class: 'btn-sm danger', onclick: () => { if (!confirm('글과 꾸미기를 모두 처음으로 되돌릴까요?')) return; checkpoint(); const ui = S.ui; S = deepMerge(DEFAULT, {}); S.ui = ui; afterRestore(); toast('처음으로 되돌렸어요'); } }, '모두 초기화'),
-      h('button', { class: 'btn-sm', onclick: () => { if (!confirm('꾸미기만 기본값으로 되돌릴까요? (글·말풍선은 그대로)')) return; checkpoint(); for (const k of ['style', 'colors', 'fx', 'title', 'board', 'bg', 'deco', 'note']) S[k] = deepMerge(DEFAULT[k], {}); afterRestore(); } }, '꾸미기만 초기화')),
+      h('button', { class: 'btn-sm', onclick: () => { if (!confirm('꾸미기를 전부 기본값으로 되돌릴까요?\n(글 · 제목 글자 · 주석 · 스티커는 그대로, 되돌리기로 취소할 수 있어요)')) return; checkpoint(); resetAllDeco(); afterRestore(); toast('꾸미기를 처음으로 되돌렸어요 — 되돌리기로 돌아가요'); } }, '꾸미기 전체 초기화')),
+    h('p', { class: 'hint' }, '꾸미기 전체 초기화: 글꼴 · 정렬 · 색 · 배경 · 판 · 템플릿(귀 · 꼬리 · 그림자) · 말풍선 · 문자 · 주석 모양 · 구분선 · 제목 모양을 처음 상태로. 장마다 따로 꾸민 것도 지워요.'),
     h('div', { class: 'divider' }),
     h('a', { class: 'btn-sm', href: 'https://pushoong.com/ask/9262563139', target: '_blank', rel: 'noopener', style: { display: 'inline-flex', alignItems: 'center', alignSelf: 'flex-start', textDecoration: 'none' } }, '문의하기'),
     h('p', { class: 'hint' }, 'DARLOG · 글은 이 기기 브라우저에만 저장돼요.'));
@@ -3238,6 +3295,7 @@ const STK_DEF = {
   script: { txt: 'Merry Christmas', f: 'Great Vibes', c: '#B3202A', sh: true },
   player: { t: '노래 제목', a: '가수 이름', shape: 'wide', col: 'white', heart: true, art: null, tf: 'noto-sans', af: 'noto-sans' },
   pager: { num: '1004', mean: '천사', time: '12:00', body: '#232325', scr: '#B7C79B', vib: true },
+  polar: { id: null, ar: 1, c: '#FFFFFF', cap: '', f: 'nanum-pen', tc: '#3A3A38', z: 1, px: .5, py: .5 },
   shape: { kind: 'round', fill: '#F3DDD8', line: null, sw: 2, rad: 18, op: 1 },
 };
 /* 편집 중이면 그 스티커의 옵션, 아니면 마지막으로 쓴 새 스티커 옵션 */
@@ -3245,7 +3303,7 @@ function stkOpt(t) { const st = SHEET.tab.stkEdit && stkById(SHEET.tab.stkEdit);
   const D = S.ui.stkOpt || (S.ui.stkOpt = {}); if (!D[t]) D[t] = JSON.parse(JSON.stringify(STK_DEF[t])); return { o: D[t], st: null }; }
 /* 옵션 바꾸기: 편집 중이면 판에 바로 반영 */
 function stkChange(st, fn, keep) { if (st) checkpoint(true); fn();
-  if (st && st.t !== 'shape' && st.t !== 'tape') { const m = stkModel(st); st.h = st.w * m.vh / m.vw; }
+  if (st && st.t !== 'shape' && st.t !== 'tape' && st.t !== 'polar') { const m = stkModel(st); st.h = st.w * m.vh / m.vw; }
   persist(); if (st) renderStickers(); if (!keep) return reopen();
   if (st) drawLySel(); const pv = $('#sheetBody .stk-prev'); if (pv && PV) pv.replaceWith(stkPrev(PV.t, PV.o)); }
 let PV = null;
@@ -3322,7 +3380,7 @@ const goBtn = (st, add) => h('button', { class: 'btn-primary stk-go', onclick: (
 SHEETS.sticker = (B, R) => {
   const ed = SHEET.tab.stkEdit && stkById(SHEET.tab.stkEdit);
   if (ed) R.append(h('button', { class: 'btn-sm', onclick: () => { SHEET.tab.stkEdit = null; reopen(); } }, '새로 만들기'));
-  const [tb, cur] = tabs('stk', [['make', '만들기'], ['deco', '장식'], ['clip', '클립 · 테이프'], ['player', '플레이어'], ['pager', '삐삐']], 'make');
+  const [tb, cur] = tabs('stk', [['make', '만들기'], ['deco', '장식'], ['clip', '클립·테이프'], ['polar', '폴라로이드'], ['player', '플레이어'], ['pager', '삐삐']], 'make');
   tb.classList.add('stk-tabs'); B.append(tb);
   if (!ed) stkTopRows(B);
   if (cur === 'make') {
@@ -3364,6 +3422,22 @@ SHEETS.sticker = (B, R) => {
       row('색', swRowS(o.c, [['#E9C9C4', '분홍'], ['#F3E2A8', '노랑'], ['#BFD8C8', '민트'], ['#C6D3EA', '하늘'], ['#E8E3D8', '종이'], ['#151515', '검정']], (v, live) => stkChange(st, () => o.c = v || '#E9C9C4', live))),
       ...(o.pat !== 'solid' ? [row('무늬 색', swRowS(o.c2, [['#FFFFFF', '흰색'], ['#B3202A', '빨강'], ['#3E4E73', '남색'], ['#151515', '검정']], (v, live) => stkChange(st, () => o.c2 = v || '#FFFFFF', live)))] : []),
       row('투명도', rngS(o.a, .3, 1, .02, v => stkChange(st, () => o.a = v, true), pct)), goBtn(st, () => addSticker('tape', o)));
+  }
+  if (cur === 'polar') {
+    const { o, st } = stkOpt('polar'), C = fn => stkChange(st, fn), L = (fn) => stkChange(st, fn, true);
+    const put = async () => { const f = await pickFile(); if (!f) return; const url = await readImage(f, 1600); openCrop(url, { shape: 'free' }, async out => { const im = await loadImgEl(out); C(() => { o.id = putImage(out); o.ar = im.naturalHeight / Math.max(1, im.naturalWidth); o.z = 1; o.px = o.py = .5; }); }); };
+    const edit = () => openCrop(IMG[o.id], { shape: 'free' }, async out => { const im = await loadImgEl(out); C(() => { o.id = putImage(out); o.ar = im.naturalHeight / Math.max(1, im.naturalWidth); o.z = 1; o.px = o.py = .5; }); });
+    const FS = [['nanum-pen', '손글씨 펜'], ['gaegu', '개구'], ['gabia-nul', '눌체'], ['noto-sans', 'Noto Sans'], ['en-playfair', 'Playfair']];
+    B.append(stkPrev('polar', o, 1.22),
+      row('사진', h('button', { class: 'btn-sm', onclick: put }, o.id ? '사진 바꾸기' : '사진 넣기'), ...(o.id ? [h('button', { class: 'btn-sm', onclick: edit }, '자르기 · 돌리기'), h('button', { class: 'btn-sm', onclick: () => C(() => { o.id = null; }) }, '빼기')] : [])),
+      ...(o.id ? [row('확대', rngS(o.z, 1, 3, .02, v => L(() => o.z = v), v => Math.round(v * 100) + '%')),
+        row('좌우 위치', rngS(o.px, 0, 1, .01, v => L(() => o.px = v), v => Math.round(v * 100) + '%')),
+        row('상하 위치', rngS(o.py, 0, 1, .01, v => L(() => o.py = v), v => Math.round(v * 100) + '%'))] : []),
+      row('틀 색', swRowS(o.c, [['#FFFFFF', '흰색'], ['#F6F1E7', '크림'], ['#F6DCE5', '분홍'], ['#DCE6F2', '하늘'], ['#1C1C1E', '검정']], (v, live) => stkChange(st, () => { o.c = v || '#FFFFFF'; o.tc = lum(o.c) < .3 ? '#F2F2F0' : '#3A3A38'; }, live))),
+      row('아래 글', txtS(o.cap, '예) 2026.12.24 (16자까지)', v => stkChange(st, () => o.cap = v.slice(0, 16), true), { max: 16 })),
+      ...(o.cap ? [row('글꼴', chipsEl(FS, o.f, v => C(() => o.f = v)))] : []),
+      h('p', { class: 'hint' }, '판에 붙인 뒤 오른쪽 아래 손잡이로 가로 · 세로를 따로 늘릴 수 있어요. 사진은 찌그러지지 않고 비율대로 꽉 채워져요.'),
+      goBtn(st, () => addSticker('polar', o)));
   }
   if (cur === 'player') {
     const { o, st } = stkOpt('player'), C = fn => stkChange(st, fn);
@@ -3445,7 +3519,7 @@ function tplThumb(id) {
   const F = FRAMES[id], p = 'th' + id, o = S.tpl; let W, H, d, slot;
   if (F.dev) { const [, , cw, chh] = F.crop, k = 1, [sx, sy, sw, sh] = F.slot, [cx0, cy0] = F.crop; W = cw; H = chh; d = devSvg(id, k, o, p, null); slot = [sx - cx0, sy - cy0, sw, sh]; }
   else { W = 143; H = { card: 130, photo: 150, tl: 120, feed: 170 }[id]; const u = 1, hd = F.hdr(u, o), ft = F.ftr(u, o), pl = F.padL ? F.padL(u) : 12; d = flexSvg(id, W, H, o, p, null); slot = [pl, hd + 10, W - pl - 12, H - hd - ft - 20]; }
-  const lc = id === 'player' ? 'rgba(255,255,255,.8)' : 'rgba(26,26,26,.5)', [sx, sy, sw, sh] = slot;
+  const lc = id === 'player' && plCol(o).dk ? 'rgba(255,255,255,.8)' : 'rgba(26,26,26,.5)', [sx, sy, sw, sh] = slot;
   const lines = [62, 92, 80, 48, 86].map((w, i) => `<rect x="${f1(sx + sw * (1 - w / 100) / 2)}" y="${f1(sy + sh / 2 - 15 + i * 7)}" width="${f1(sw * w / 100)}" height="3.2" rx="1.6" fill="${lc}"/>`).join('');
   const txt = d.texts.map(t => `<text x="${f1(t.x)}" y="${f1(t.y)}" font-size="${f1(t.s)}" font-weight="${t.w || 400}" fill="${t.c}" text-anchor="${t.a || 'start'}" font-family="Noto Sans KR,sans-serif">${esc(t.t)}</text>`).join('');
   const pad = 8; return `<svg viewBox="${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${d.body}${txt}${lines}${d.over || ''}</svg>`; }
@@ -3467,7 +3541,9 @@ function tplSheet(B) {
   if (!tplOn()) return;
   const tx = (k, ph, max = 24) => { const el = h('input', { class: 'txt', placeholder: ph, value: T.tx[k] || '', maxlength: max }); el.addEventListener('input', () => set('tpl.tx.' + k, el.value, { merge: true })); return el; };
   if (T.id === 'phone') B.append(row('테두리', chipsEl([['black', '블랙'], ['silver', '실버'], ['white', '화이트']], T.bezel, v => upd('bezel', v))));
-  if (T.id === 'player') B.append(row('판 채우기', tog('tpl.fill')), h('p', { class: 'hint' }, '켜면 판 전체를 어둡게 채워요(판 배경 대신).'));
+  if (T.id === 'player') B.append(row('플레이어 색', swRowS(T.pc || '#161616', [['#161616', '블랙'], ['#FAFAF8', '화이트'], ['#F3D9E2', '핑크'], ['#DCE6F2', '하늘']], (v, live) => { set('tpl.pc', v || '#161616', { merge: live }); if (!live) setTimeout(reopen, 0); })),
+    row('노래 제목', tx('song', '노래 제목 (비우면 안 보여요)', 30)), row('가수', tx('artist', '가수 이름', 30)),
+    row('판 채우기', tog('tpl.fill')), h('p', { class: 'hint' }, '켜면 판 전체를 플레이어 색으로 채워요(판 배경 대신).'));
   if (T.id === 'card') B.append(row('카드 색', swRowS(T.cardC, [['#F8F8F6', '흰색'], ['#F6F1E7', '크림'], ['#1C1C1E', '검정'], ['#DCE6F2', '하늘']], (v, live) => { set('tpl.cardC', v || '#F8F8F6', { merge: live }); if (!live) setTimeout(reopen, 0); })));
   if (T.id === 'feed') B.append(row('사진 칸', swRowS(T.feedC, [['#FFFFFF', '흰색'], ['#F3E9DD', '베이지'], ['#E2EEF8', '하늘'], ['#FBE3E8', '분홍']], (v, live) => { set('tpl.feedC', v || '#FFFFFF', { merge: live }); if (!live) setTimeout(reopen, 0); })));
   if (T.id === 'photo') B.append(row('날짜', tx('day', '오늘', 12)), row('시간', tx('time', '오후 8:15', 12)));
@@ -4105,7 +4181,7 @@ function bindLayout() {
   });
   handle('.ly-rs', (e, st) => {
     const s = LY.sel, sk = s.t === 'stk' && stkById(s.id);
-    if (sk && (sk.t === 'shape' || sk.t === 'tape')) { const mid = !!sk.bind, T = S.layout.txt, k = (mid ? T.s || 1 : 1) * BOARD_SCALE, l = rot(e.clientX - st.c.x, e.clientY - st.c.y, -((st.v0.r || 0) + (mid ? T.r || 0 : 0)));
+    if (sk && (sk.t === 'shape' || sk.t === 'tape' || sk.t === 'polar')) { const mid = !!sk.bind, T = S.layout.txt, k = (mid ? T.s || 1 : 1) * BOARD_SCALE, l = rot(e.clientX - st.c.x, e.clientY - st.c.y, -((st.v0.r || 0) + (mid ? T.r || 0 : 0)));
       lySet(s, { ...st.v0, w: Math.max(8, Math.abs(l.x) * 2 / k), h: Math.max(6, Math.abs(l.y) * 2 / k) }); return; }
     lySet(s, lyScaleRot(s, st.v0, Math.hypot(e.clientX - st.c.x, e.clientY - st.c.y) / st.d0, 0)); });
   handle('.ly-rt', (e, st) => { let da = Math.atan2(e.clientY - st.c.y, e.clientX - st.c.x) * 180 / Math.PI - st.a0;
@@ -4152,7 +4228,7 @@ function addSticker(t, o, layer) {
   const R = S.ui.recentStk || (S.ui.recentStk = []); const key = JSON.stringify([t, st.o]); const i = R.findIndex(x => JSON.stringify([x.t, x.o]) === key); if (i >= 0) R.splice(i, 1); R.unshift({ t, o: st.o, layer: st.layer }); R.length = Math.min(R.length, 10);
   persist(); renderStickers(); if (!LY.on) setLy(true); else closeSheet(); LY.sel = { t: 'stk', id: st.id }; drawLySel(); toast(stkName(st) + ' 붙였어요');
 }
-function editSticker(st) { SHEET.tab.stkEdit = st.id; if (st.t === 'shape') openSheet('shape'); else { SHEET.tab.stk = { bubble: 'make', tape: 'clip', player: 'player', pager: 'pager', script: 'deco' }[st.t] || 'make'; if (st.t === 'script') SHEET.tab.stkDeco = 'xmas'; openSheet('sticker'); } }
+function editSticker(st) { SHEET.tab.stkEdit = st.id; if (st.t === 'shape') openSheet('shape'); else { SHEET.tab.stk = { bubble: 'make', tape: 'clip', player: 'player', pager: 'pager', polar: 'polar', script: 'deco' }[st.t] || 'make'; if (st.t === 'script') SHEET.tab.stkDeco = 'xmas'; openSheet('sticker'); } }
 
 /* ═══════════ 보관함: 글마다 자동 저장 · 검색 · 백업 ═══════════
    IndexedDB 'docs' 저장소에 글 하나 = 기록 하나.
@@ -4435,12 +4511,12 @@ function lookThumb(L) {
 }
 function luma(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 1; const n = parseInt(m[1], 16); return ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) / 255; }
 let THEME_ON = null;
-/* 테마 미리보기: 실제 판 배경(paintBoard) + 카드 · 그림자 · 귀 · 꼬리 + 테마 글꼴로 쓴 예시 글 */
+/* 테마 미리보기: 실제 판 배경(paintBoard) + 카드 · 그림자 · 귀 · 꼬리 + 가린 글 줄 + 형광펜 한 줄 */
 function themePreview(L) {
   const st = { board: deepMerge(DEFAULT.board, L.board || {}), bg: deepMerge(DEFAULT.bg, L.bg || {}), deco: deepMerge(DEFAULT.deco, L.deco || {}) };
   if (!st.board.color) st.board.color = '#FCFCFA';
-  const [rw, rh] = (st.board.ratio === 'auto' ? '4:5' : st.board.ratio).split(':').map(Number), land = st.board.flip;
-  const BW = 440, BH = Math.round(BW * (land ? rw / rh : rh / rw)), PW = 236;
+  const BW = 440, BH = 440, PW = 236; /* 미리보기 판은 늘 1:1 */
+
   const box = h('div', { class: 'th-board', style: { aspectRatio: `${BW} / ${BH}` } }), cv = h('canvas');
   box.append(cv); requestAnimationFrame(() => paintBoard(cv, BW, BH, st, (PW / BW) * Math.min(3, window.devicePixelRatio || 1)).then(() => { cv.style.width = '100%'; cv.style.height = '100%'; }));
   ensureFont(L.style.font);
@@ -4456,12 +4532,11 @@ function themePreview(L) {
     if (sh) svg += `<defs><filter id="${id}s" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="${sh.sd}"/><feOffset dx="${sh.dx}" dy="${sh.dy}" result="o"/><feFlood flood-color="${sh.col}" flood-opacity="${sh.op}"/><feComposite in2="o" operator="in"/></filter></defs><rect width="${W}" height="${H}" rx="${rad}" filter="url(#${id}s)"/>`;
     svg += (A ? A.back : '') + `<rect width="${W}" height="${H}" rx="${rad}" fill="${cc}"/>` + (A ? A.front : '') + '</g>';
   }
-  const tx = x0 + px + 4, hlW = 150, ly = y0 + H / 2;
-  svg += `<g font-family="${fam}" font-size="${fs}">`
-    + `<text x="${tx}" y="${ly - 26}" fill="${ink[1]}">낮게 웃으며 그는 숟가락을</text>`
-    + `<text x="${tx}" y="${ly + 4}" fill="${ink[0]}">“그럼 나기 차례네.”</text>`
-    + `<rect x="${tx - 2}" y="${ly + 21}" width="${hlW}" height="${fs + 4}" fill="${L.colors.hl || '#FFE066'}" fill-opacity="${L.colors.hlA ?? .5}"/>`
-    + `<text x="${tx}" y="${ly + 38}" fill="${ink[1]}">맛있었다. 원래 이렇게</text></g></svg>`;
+  const iw = W - 2 * (card ? Math.min(px, W * .16) : 0), cx = x0 + W / 2, ly = y0 + H / 2, ws = [.62, .86, .74, .86, .5], bh = 5, gap = 15, top = ly - (ws.length - 1) * gap / 2;
+  svg += `<rect x="${cx - iw * ws[4] / 2 - 3}" y="${top + 4 * gap - 6}" width="${iw * ws[4] + 6}" height="12" rx="2" fill="${L.colors.hl || '#FFE066'}" fill-opacity="${L.colors.hlA ?? .5}"/>`
+    + `<g fill="${ink[1]}" fill-opacity=".55">` + ws.map((w, i) => `<rect x="${cx - iw * w / 2}" y="${top + i * gap - bh / 2}" width="${iw * w}" height="${bh}" rx="${bh / 2}"/>`).join('') + '</g></svg>';
+
+
   box.append(h('div', { class: 'th-over', html: svg }));
   return box;
 }
