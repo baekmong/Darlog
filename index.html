@@ -987,7 +987,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-42';
+const APP_VER = 'p2d-43';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -4234,12 +4234,25 @@ async function captureBoard(h2c) {
   /* 흐린 가리기: html2canvas가 CSS 흐림을 못 그리므로 자리만 재 두고 나중에 픽셀을 흐린다 */
   const blurRects = [];
   if (S.fmt.spoil === 'blur') { const br0 = board.getBoundingClientRect(); F().querySelectorAll('.spoil').forEach(sp => { const fs = parseFloat(getComputedStyle(sp).fontSize) || 12; for (const r of sp.getClientRects()) blurRects.push({ x: r.left - br0.left, y: r.top - br0.top, w: r.width, h: r.height, rad: fs * 0.32 }); }); }
+  /* 형광펜 · 가리기 배경: html2canvas는 글자를 감싼 인라인 배경을 위로 밀려 그릴 때가 있다(굵게가 없는 형광펜).
+     그래서 화면에서 줄마다 자리를 재 두고, 복사본에서는 그 자리에 상자를 글자 아래(z-index:-1)로 직접 깔아 준다 */
+  const hlHosts = []; const HOST = '.bub, .q-body, .pp, .ttl, .sub, .note-box, .note-block, .credit-block';
+  F().querySelectorAll('.hl, .spoil').forEach(mk => { const bg = getComputedStyle(mk).backgroundColor; if (!bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg)) return;
+    const host = mk.closest(HOST) || mk.parentElement; if (!host) return; let i = host.dataset.hlh; if (i == null) { i = host.dataset.hlh = String(hlHosts.length); hlHosts.push({ boxes: [] }); }
+    const hr = host.getBoundingClientRect(), k = host.offsetWidth / (hr.width || host.offsetWidth || 1), rad = getComputedStyle(mk).borderTopLeftRadius;
+    for (const r of mk.getClientRects()) if (r.width && r.height) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k - host.clientTop, w: r.width * k, h: r.height * k, bg, rad });
+    mk.dataset.hlk = '1'; });
   const shot = await h2c(board, { scale: SC, backgroundColor: null, useCORS: true, logging: false, width: W, height: Hh, windowWidth: W, windowHeight: Hh, scrollX: 0, scrollY: 0,
     ignoreElements: el => ['boardBg', 'safeGuide', 'stkBelow', 'stkAbove', 'lySel', 'lyGv', 'lyGh', 'tplBack', 'tplOver'].includes(el.id),
-    onclone: doc => { const b = doc.getElementById('board'); if (b) { b.style.transform = 'none'; b.style.boxShadow = 'none'; b.style.background = 'transparent'; }
+    onclone: doc => { doc.querySelectorAll('[data-hlk]').forEach(mk => { mk.style.background = 'transparent'; mk.style.backgroundImage = 'none'; });
+      doc.querySelectorAll('[data-hlh]').forEach(host => { const H = hlHosts[+host.dataset.hlh]; if (!H) return; const cs = doc.defaultView.getComputedStyle(host);
+        if (cs.position === 'static') host.style.position = 'relative'; if (cs.zIndex === 'auto') host.style.zIndex = '0';
+        for (const q of H.boxes) { const d = doc.createElement('div'); d.style.cssText = `position:absolute;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;background:${q.bg};border-radius:${q.rad};z-index:-1;pointer-events:none`; host.appendChild(d); } });
+      const b = doc.getElementById('board'); if (b) { b.style.transform = 'none'; b.style.boxShadow = 'none'; b.style.background = 'transparent'; }
       const f = doc.getElementById('flow'); if (f) { if (frozen) { f.style.letterSpacing = 'normal'; f.style.wordSpacing = 'normal'; } f.style.whiteSpace = 'pre'; f.style.wordBreak = 'normal'; f.style.overflowWrap = 'normal'; }
       doc.querySelectorAll('.pick').forEach(x => x.remove());
       doc.querySelectorAll('.spoil').forEach(x => { x.style.filter = 'none'; }); } });
+  document.querySelectorAll('[data-hlh], [data-hlk]').forEach(e => { delete e.dataset.hlh; delete e.dataset.hlk; });
   const canvas = document.createElement('canvas'); canvas.width = Math.round(W * SC); canvas.height = Math.round(Hh * SC);
   const cx = canvas.getContext('2d'); cx.fillStyle = boardColor(); cx.fillRect(0, 0, canvas.width, canvas.height);
   if (bgCv) cx.drawImage(bgCv, 0, 0, canvas.width, canvas.height);
