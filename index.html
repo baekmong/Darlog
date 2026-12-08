@@ -987,7 +987,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-44';
+const APP_VER = 'p2d-46';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -4051,6 +4051,9 @@ function loadH2C() {
     s.onload = () => res(window.html2canvas); s.onerror = () => { H2C = null; rej(new Error('저장 도구를 불러오지 못했어요 (인터넷 연결 확인)')); }; document.head.append(s); });
   return H2C;
 }
+/* 글자 하나의 자리. Safari는 줄 맨 앞 글자에 '앞줄 끝 폭 0 자리'와 '실제 자리'를 같이 돌려줘
+   getBoundingClientRect(합친 범위)로 재면 앞줄에 있는 것처럼 나온다 → 폭이 있는 실제 자리를 고른다 */
+function charRect(rng) { const rs = rng.getClientRects(); if (rs.length > 1) { let best = null; for (const r of rs) if (r.width > 0 && r.height > 0 && (!best || r.width > best.width)) best = r; if (best) return best; } return rng.getBoundingClientRect(); }
 function flattenNestedHighlights() {
   let changed = true, guard = 0;
   while (changed && guard++ < 20) { changed = false; F().querySelectorAll('.hl .hl, .spoil .spoil').forEach(inner => { const p = inner.parentNode; while (inner.firstChild) p.insertBefore(inner.firstChild, inner); p.removeChild(inner); changed = true; }); }
@@ -4067,7 +4070,7 @@ function splitHighlightsByLine() {
     const walker = document.createTreeWalker(mark, NodeFilter.SHOW_TEXT, null), textNodes = []; let tn; while (tn = walker.nextNode()) textNodes.push(tn);
     if (!textNodes.length) return;
     const rng = document.createRange(), boundaries = []; let curTop = null, gi = 0;
-    for (const t of textNodes) { const s = t.textContent; for (let i = 0; i < s.length; i++) { rng.setStart(t, i); rng.setEnd(t, i + 1); const top = Math.round(rng.getBoundingClientRect().top); if (curTop === null) curTop = top; else if (Math.abs(top - curTop) > 3) { boundaries.push(gi); curTop = top; } gi++; } }
+    for (const t of textNodes) { const s = t.textContent; for (let i = 0; i < s.length; i++) { rng.setStart(t, i); rng.setEnd(t, i + 1); const top = Math.round(charRect(rng).top); if (curTop === null) curTop = top; else if (Math.abs(top - curTop) > 3) { boundaries.push(gi); curTop = top; } gi++; } }
     if (!boundaries.length) return;
     const segs = []; let prev = 0; for (const b of boundaries) { segs.push([prev, b]); prev = b; } segs.push([prev, gi]);
     const locate = idx => { let acc = 0; for (const t of textNodes) { const len = t.textContent.length; if (idx <= acc + len) return [t, idx - acc]; acc += len; } const l = textNodes[textNodes.length - 1]; return [l, l.textContent.length]; };
@@ -4084,7 +4087,7 @@ function freezeLineBreaks() {
   F().querySelectorAll(UNIT_SEL).forEach(p => {
     const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null), nodes = []; let tn; while (tn = walker.nextNode()) nodes.push(tn);
     nodes.forEach(node => { const t = node.textContent; if (!t || !t.trim()) return; const rng = document.createRange(); let curTop = null; const cuts = [];
-      for (let i = 0; i < t.length; i++) { rng.setStart(node, i); rng.setEnd(node, i + 1); const rect = rng.getBoundingClientRect(); if (!rect.height) continue; const top = Math.round(rect.top); if (curTop === null) { curTop = top; continue; } if (Math.abs(top - curTop) > 2) { cuts.push(i); curTop = top; } }
+      for (let i = 0; i < t.length; i++) { rng.setStart(node, i); rng.setEnd(node, i + 1); const rect = charRect(rng); if (!rect.height) continue; const top = Math.round(rect.top); if (curTop === null) { curTop = top; continue; } if (Math.abs(top - curTop) > 2) { cuts.push(i); curTop = top; } }
       if (!cuts.length) return; let ref = node;
       for (let k = cuts.length - 1; k >= 0; k--) { const tail = ref.splitText(cuts[k]); const br = document.createElement('br'); br.setAttribute('data-frozen', '1'); ref.parentNode.insertBefore(br, tail); ref.textContent = ref.textContent.replace(/[ \t]+$/, ''); } });
   });
@@ -4092,7 +4095,7 @@ function freezeLineBreaks() {
 function layoutFingerprint() {
   const fb = F().getBoundingClientRect(), parts = [Math.round(fb.height * 10)], rng = document.createRange();
   F().querySelectorAll(UNIT_SEL).forEach(p => { const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null), lines = new Map(); let n;
-    while (n = w.nextNode()) { const t = n.textContent; if (!t) continue; for (let i = 0; i < t.length; i++) { if (!t[i].trim()) continue; rng.setStart(n, i); rng.setEnd(n, i + 1); const r = rng.getBoundingClientRect(); if (!r.height) continue; const k = Math.round(r.top); lines.set(k, Math.max(lines.get(k) || 0, r.right - fb.left)); } }
+    while (n = w.nextNode()) { const t = n.textContent; if (!t) continue; for (let i = 0; i < t.length; i++) { if (!t[i].trim()) continue; rng.setStart(n, i); rng.setEnd(n, i + 1); const r = charRect(rng); if (!r.height) continue; const k = Math.round(r.top); lines.set(k, Math.max(lines.get(k) || 0, r.right - fb.left)); } }
     [...lines.entries()].sort((a, b) => a[0] - b[0]).forEach(([, x]) => parts.push(Math.round(x * 10))); });
   return parts.join(',');
 }
@@ -4122,7 +4125,7 @@ function freezeTextLayout() {
     if (!nodes.length) return;
     const rng = document.createRange(), met = [];
     for (const node of nodes) { const chars = splitGraphemes(node.textContent); let off = 0;
-      for (const ch of chars) { rng.setStart(node, off); rng.setEnd(node, off + ch.length); const r = rng.getBoundingClientRect(); met.push({ node, off, len: ch.length, ch, left: r.left, right: r.right, top: Math.round(r.top) }); off += ch.length; } }
+      for (const ch of chars) { rng.setStart(node, off); rng.setEnd(node, off + ch.length); const r = charRect(rng); met.push({ node, off, len: ch.length, ch, left: r.left, right: r.right, top: Math.round(r.top) }); off += ch.length; } }
     if (!met.length) return;
     const chk = document.createRange();
     for (let i = 1; i < met.length; i++) { const cur = met[i], prev = met[i - 1]; if (Math.abs(cur.top - prev.top) <= 2) continue; cur.lineStart = true;
@@ -4242,7 +4245,13 @@ async function captureBoard(h2c) {
   F().querySelectorAll('.hl, .spoil').forEach(mk => { const bg = getComputedStyle(mk).backgroundColor; if (!bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg)) return;
     const host = mk.closest(HOST) || mk.parentElement; if (!host) return; let i = host.dataset.hlh; if (i == null) { i = host.dataset.hlh = String(hlHosts.length); hlHosts.push({ boxes: [] }); }
     const hr = host.getBoundingClientRect(), k = host.offsetWidth / (hr.width || host.offsetWidth || 1), rad = getComputedStyle(mk).borderTopLeftRadius;
-    for (const r of mk.getClientRects()) if (r.width && r.height) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k - host.clientTop, w: r.width * k, h: r.height * k, bg, rad });
+    /* 줄 자리는 형광펜 상자(getClientRects) 대신 안의 글자 자리로 잰다. Safari는 줄바꿈(<br>) 때문에 빈 줄 · 줄 전체 폭 상자를 돌려줄 때가 있다 */
+    const lines = [], rg = document.createRange(), tw = document.createTreeWalker(mk, NodeFilter.SHOW_TEXT, null); let tn;
+    while ((tn = tw.nextNode())) { if (!tn.textContent.length) continue; rg.selectNodeContents(tn);
+      for (const r of rg.getClientRects()) { if (!r.width || !r.height) continue; const L = lines.find(l => Math.abs(l.top - r.top) < Math.max(2, r.height * .5));
+        if (L) { L.left = Math.min(L.left, r.left); L.right = Math.max(L.right, r.right); L.top = Math.min(L.top, r.top); L.bottom = Math.max(L.bottom, r.bottom); }
+        else lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }); } }
+    for (const r of lines) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k - host.clientTop, w: (r.right - r.left) * k, h: (r.bottom - r.top) * k, bg, rad });
     mk.dataset.hlk = '1'; });
   const shot = await h2c(board, { scale: SC, backgroundColor: null, useCORS: true, logging: false, width: W, height: Hh, windowWidth: W, windowHeight: Hh, scrollX: 0, scrollY: 0,
     ignoreElements: el => ['boardBg', 'safeGuide', 'stkBelow', 'stkAbove', 'lySel', 'lyGv', 'lyGh', 'tplBack', 'tplOver'].includes(el.id),
