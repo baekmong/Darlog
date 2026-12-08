@@ -686,13 +686,11 @@ body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:non
 .polar-fonts{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;max-width:100%}.polar-fonts .chip{flex:none;white-space:nowrap}
 
 #flow.narr-it .pp.narr .tx,#flow.narr-it .pp.narr .trx{font-style:italic}
-/* 메시지 앱 말풍선: 무리의 마지막 말풍선 아래 모서리에 꼬리 (저장할 때도 그려지게 svg) */
-#flow.ims .th-msg .bub{border-radius:var(--bub-r);box-shadow:none}
+/* 메시지 꼬리 말풍선: 무리의 마지막 말풍선은 몸통+꼬리를 한 svg 윤곽선으로 (render.js imsShapes) */
+#flow.ims .th-msg .bub{border-radius:1.55em;box-shadow:none}
 #flow.ims .th-msg .bub-line{position:relative}
-.ims-tail{display:none}
-#flow.ims .th-msg.grp-end .ims-tail{display:block;position:absolute;bottom:0;width:1.05em;height:1.31em;color:var(--c-bub);pointer-events:none}
-#flow.ims .th-msg.side-R.grp-end .ims-tail{right:-.46em}
-#flow.ims .th-msg.side-L.grp-end .ims-tail{left:-.46em}
+#flow.ims .th-msg.grp-end .bub{background:transparent;position:relative;z-index:1}
+#flow.ims .ims-shape{color:var(--c-bub);z-index:0}
 
 </style>
 </head>
@@ -953,7 +951,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-35';
+const APP_VER = 'p2d-37';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -2240,7 +2238,33 @@ const CHAR_COLORS = [
   { bub: '#E2E1F2', fg: '#151515', name: '#5A5891', av: '#EFE6D2', avfg: '#C5B48C', side: 'R' },
 ];
 const LOG_NAME = ['#C2652A', '#3C7FB9', '#3E8E5E', '#9A4FB0', '#B23B53'];
-const imsTail = side => `<svg class="ims-tail" viewBox="0 0 16 20" contenteditable="false" aria-hidden="true"><path fill="currentColor" d="${side === 'R' ? 'M0 0H9C9 11 10.6 16.4 15.8 19.6C10.4 20.4 5.4 19.7 0 17.2Z' : 'M16 0H7C7 11 5.4 16.4 .2 19.6C5.6 20.4 10.6 19.7 16 17.2Z'}"/></svg>`;
+/* 메시지 꼬리 말풍선: 무리의 마지막 말풍선은 몸통+꼬리를 한 윤곽선(svg)으로 그린다 (크기는 말풍선에 맞춰 다시 계산) */
+function imsPath(w, h, side, fs, ox, oy) {
+  const r = Math.min(h / 2, 1.55 * fs), k = r / 22, R = side === 'R', d = R ? 1 : -1;
+  const x = ox, y = oy, ex = R ? x + w : x, by = y + h, f = v => v.toFixed(2);
+  const P = (u, v) => `${f(ex + d * u * k)} ${f(by + v * k)}`;
+  const nx = -8.6 * k, ny = -(r - Math.sqrt(Math.max(0, r * r - (r + nx) ** 2))), sw = R ? 1 : 0, far = R ? x : x + w;
+  const top = Math.min(by - 15 * k, by - r * .2);
+  return `M${f(R ? x + r : x + w - r)} ${f(y)}H${f(R ? x + w - r : x + r)}A${f(r)} ${f(r)} 0 0 ${sw} ${f(ex)} ${f(y + r)}V${f(Math.max(y + r, top))}C${P(0, -8)} ${P(1.8, -2.4)} ${P(8.5, 2.2)}C${P(4, .9)} ${P(-3, -2.2)} ${f(ex + d * nx)} ${f(by + ny)}A${f(r)} ${f(r)} 0 0 ${sw} ${f(R ? x + w - r : x + r)} ${f(by)}H${f(R ? x + r : x + w - r)}A${f(r)} ${f(r)} 0 0 ${sw} ${f(far)} ${f(by - r)}V${f(y + r)}A${f(r)} ${f(r)} 0 0 ${sw} ${f(R ? x + r : x + w - r)} ${f(y)}Z`;
+}
+function imsShape(b) {
+  const pp = b.closest('.bubp'), line = b.parentElement; if (!pp || !line) return;
+  let sv = line.querySelector(':scope > .ims-shape'); const w = b.offsetWidth, h = b.offsetHeight; if (!w || !h) return;
+  const fs = parseFloat(getComputedStyle(b).fontSize) || 15, R = pp.classList.contains('side-R'), k = Math.min(h / 2, 1.55 * fs) / 22, pad = Math.ceil(12 * k), pb = Math.ceil(4 * k);
+  const W = w + pad, H = h + pb, ox = R ? 0 : pad, L = b.offsetLeft - ox, T = b.offsetTop;
+  if (!sv) { sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'ims-shape'); sv.setAttribute('aria-hidden', 'true'); sv.setAttribute('contenteditable', 'false'); line.insertBefore(sv, line.firstChild); }
+  sv.setAttribute('viewBox', `0 0 ${W} ${H}`); sv.setAttribute('width', W); sv.setAttribute('height', H);
+  sv.setAttribute('style', `position:absolute;left:${L}px;top:${T}px;width:${W}px;height:${H}px;overflow:visible;pointer-events:none`);
+  sv.innerHTML = `<path fill="currentColor" d="${imsPath(w, h, R ? 'R' : 'L', fs, ox, 0)}"/>`;
+}
+let IMS_RO = null;
+function imsShapes() {
+  const flow = $('#flow'); if (IMS_RO) IMS_RO.disconnect();
+  if (!S.bubble.ims) return;
+  if (!IMS_RO && typeof ResizeObserver !== 'undefined') IMS_RO = new ResizeObserver(es => es.forEach(e => imsShape(e.target)));
+  flow.querySelectorAll('.bubp.th-msg.grp-end .bub').forEach(b => { imsShape(b); IMS_RO && IMS_RO.observe(b); });
+}
+
 function newChar(name) {
   const i = S.chars.length, p = CHAR_COLORS[i % CHAR_COLORS.length];
   return { id: 'c' + uid(), name: name || ['달', '루', '별', '해'][i % 4] || '인물', handle: '', side: p.side,
@@ -2305,7 +2329,7 @@ function pageHtml(list, pi, pc, measure) {
     const pick = '<span class="pick" contenteditable="false"></span>';
     if (th === 'msg') {
       const read = bub.read > 0 ? `<span class="bub-read">${bub.read}</span>` : '';
-      html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="bub-row">${faceHtml(c, B.avSize)}<div class="bub-col">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}</div>` : ''}<div class="bub-line"><div class="bub">${body}</div>${B.ims ? imsTail(side) : ''}${(read || time) ? `<div class="bub-meta" contenteditable="false">${read}${time ? `<span class="bub-time">${esc(time)}</span>` : ''}</div>` : ''}</div></div></div></div>`;
+      html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="bub-row">${faceHtml(c, B.avSize)}<div class="bub-col">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}</div>` : ''}<div class="bub-line"><div class="bub">${body}</div>${(read || time) ? `<div class="bub-meta" contenteditable="false">${read}${time ? `<span class="bub-time">${esc(time)}</span>` : ''}</div>` : ''}</div></div></div></div>`;
     } else if (th === 'quote') {
       html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="q-wrap"><div class="q-bar" contenteditable="false"></div><div class="q-body">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}${time ? ' · ' + esc(time) : ''}</div>` : ''}<div class="q-text">${body}</div></div></div></div>`;
     } else if (th === 'log') {
@@ -2388,7 +2412,7 @@ function renderBoard() {
   if (typeof onBoardRendered === 'function') onBoardRendered();
   updatePager();
   fitBoard();
-  renderTpl(); applySlotInk(); fitTpl(); renderCard(); applyLayoutXf(); renderStickers(); if (LY.on) drawLySel();
+  renderTpl(); applySlotInk(); fitTpl(); imsShapes(); renderCard(); applyLayoutXf(); renderStickers(); if (LY.on) drawLySel();
 }
 
 function applyVars() {
