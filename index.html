@@ -690,9 +690,9 @@ body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:non
 #flow.ims .th-msg .bub{border-radius:var(--bub-r);box-shadow:none}
 #flow.ims .th-msg .bub-line{position:relative}
 .ims-tail{display:none}
-#flow.ims .th-msg.grp-end .ims-tail{display:block;position:absolute;bottom:0;width:16px;height:20px;color:var(--c-bub);pointer-events:none}
-#flow.ims .th-msg.side-R.grp-end .ims-tail{right:-7px}
-#flow.ims .th-msg.side-L.grp-end .ims-tail{left:-7px}
+#flow.ims .th-msg.grp-end .ims-tail{display:block;position:absolute;bottom:0;width:1.05em;height:1.31em;color:var(--c-bub);pointer-events:none}
+#flow.ims .th-msg.side-R.grp-end .ims-tail{right:-.46em}
+#flow.ims .th-msg.side-L.grp-end .ims-tail{left:-.46em}
 
 </style>
 </head>
@@ -953,7 +953,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-34';
+const APP_VER = 'p2d-35';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
