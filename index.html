@@ -987,7 +987,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-43';
+const APP_VER = 'p2d-44';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -4100,7 +4100,9 @@ const scaleK = () => { const w = F().offsetWidth, r = F().getBoundingClientRect(
 function glyphOverflowRatio() {
   const k = scaleK(), rng = document.createRange(); let bad = 0, total = 0;
   F().querySelectorAll('[data-glyph]').forEach(s => { const ch = s.textContent; if (!ch || !ch.trim()) return; const bw = parseFloat(s.style.width) || 0; if (bw <= 0) return; total++;
-    rng.selectNodeContents(s); const w = rng.getBoundingClientRect().width * k; const cs = getComputedStyle(s); const slant = (cs.fontStyle && cs.fontStyle !== 'normal') ? (parseFloat(cs.fontSize) || 0) * 0.22 : 0; if (w > bw + 1.5 + slant) bad++; });
+    rng.selectNodeContents(s); const rr = rng.getBoundingClientRect(), w = rr.width * k; const cs = getComputedStyle(s);
+    /* 기울인 글자는 차지하는 폭이 넓어지므로 그만큼 빼고 본다: 글꼴 기울임 · 저장용으로 직접 기울인 한글(skewX) */
+    const sk = /skewX\((-?[\d.]+)deg\)/.exec(s.style.transform || ''), slant = sk ? rr.height * k * Math.abs(Math.tan(parseFloat(sk[1]) * Math.PI / 180)) + 1 : (cs.fontStyle && cs.fontStyle !== 'normal') ? (parseFloat(cs.fontSize) || 0) * 0.22 : 0; if (w > bw + 1.5 + slant) bad++; });
   return total ? bad / total : 0;
 }
 function splitGraphemes(str) {
