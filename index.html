@@ -686,17 +686,13 @@ body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:non
 .polar-fonts{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;max-width:100%}.polar-fonts .chip{flex:none;white-space:nowrap}
 
 #flow.narr-it .pp.narr .tx,#flow.narr-it .pp.narr .trx{font-style:italic}
-/* 메시지 앱 말풍선: 무리의 마지막 말풍선 아래에 꼬리 (저장할 때도 그려지게 svg) */
-#flow.ims .th-msg.tail .bub{border-radius:var(--bub-r)}
-#flow.ims .th-msg .bub-row{gap:0}
-#flow.ims .th-msg .bub{box-shadow:none}
+/* 메시지 앱 말풍선: 무리의 마지막 말풍선 아래 모서리에 꼬리 (저장할 때도 그려지게 svg) */
+#flow.ims .th-msg .bub{border-radius:var(--bub-r);box-shadow:none}
 #flow.ims .th-msg .bub-line{position:relative}
 .ims-tail{display:none}
-#flow.ims .th-msg.grp-end .ims-tail{display:block;position:absolute;bottom:0;width:12px;height:15px;color:var(--c-bub);pointer-events:none}
-#flow.ims .th-msg.side-R.grp-end .ims-tail{right:-6px}
-#flow.ims .th-msg.side-L.grp-end .ims-tail{left:-6px}
-#flow.ims .th-msg.side-R.grp-end .bub{border-bottom-right-radius:5px}
-#flow.ims .th-msg.side-L.grp-end .bub{border-bottom-left-radius:5px}
+#flow.ims .th-msg.grp-end .ims-tail{display:block;position:absolute;bottom:0;width:16px;height:20px;color:var(--c-bub);pointer-events:none}
+#flow.ims .th-msg.side-R.grp-end .ims-tail{right:-7px}
+#flow.ims .th-msg.side-L.grp-end .ims-tail{left:-7px}
 
 </style>
 </head>
@@ -957,7 +953,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-33';
+const APP_VER = 'p2d-34';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -983,7 +979,7 @@ const DEFAULT = {
   fmt: { spoil: 'block', qtext: null, dq: 'keep', narrIt: false },
   sms: { on: true, style: 'bubble', side: 'R', bg: '#E9E9EB', fg: '#151515', accent: '#5B8DEF', brackets: false, head: true, maxw: 78 },
   hr: { map: { star: 'stars', dash: 'short' }, color: null, weight: 1, gap: 14, sym: 'diamond', symText: '♥', text: '시간이 흐르고' },
-  bubble: { showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24, ims: false },
+  bubble: { showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24, ims: false, dqHide: true },
   chars: [],
   meta: {},
   layout: { mode: 'all', snap: true, txt: { dx: 0, dy: 0, r: 0, s: 1 }, para: {} },
@@ -1465,7 +1461,7 @@ async function drawImsgBand(ctx, w, h, B) {
       const sx = wx - 30 * k;  // 신호
       [3, 5, 7.5, 10].forEach((hh, i) => { roundRectPath(ctx, sx + i * 4.4 * k, cy + 5 * k - hh * k, 3 * k, hh * k, .8 * k); ctx.fill(); }); }
     const ny = y0 + (top - y0) / 2, cx = w / 2, r = 17 * k, acy = y0 + 4 * k + r;
-    ctx.strokeStyle = IMS_BLUE; ctx.lineWidth = 2.6 * k; ctx.beginPath(); ctx.moveTo(22 * k, ny - 9 * k); ctx.lineTo(13 * k, ny); ctx.lineTo(22 * k, ny + 9 * k); ctx.stroke();
+    ctx.strokeStyle = IMS_BLUE; ctx.lineWidth = 1.7 * k; ctx.beginPath(); ctx.moveTo(22 * k, ny - 9 * k); ctx.lineTo(13 * k, ny); ctx.lineTo(22 * k, ny + 9 * k); ctx.stroke();
     const im = I.av && typeof IMG !== 'undefined' && IMG[I.av] ? await loadImg(IMG[I.av]) : null;
     ctx.save(); ctx.beginPath(); ctx.arc(cx, acy, r, 0, 7); ctx.clip();
     if (im) { const s = Math.max(2 * r / im.width, 2 * r / im.height); ctx.drawImage(im, cx - im.width * s / 2, acy - im.height * s / 2, im.width * s, im.height * s); }
@@ -1476,7 +1472,7 @@ async function drawImsgBand(ctx, w, h, B) {
     const nm = imsFit(ctx, I.name || '이름', w * .5); ctx.fillText(nm, cx - 3 * k, acy + r + 12.5 * k);
     const nw = ctx.measureText(nm).width; ctx.fillStyle = '#8E8E93'; ctx.font = `500 ${10 * k}px ${IMS_FONT}`; ctx.textAlign = 'left'; ctx.fillText('›', cx - 3 * k + nw / 2 + 2.5 * k, acy + r + 12.5 * k);
     const vx = w - 46 * k, vy = ny - 1 * k;   // 영상 통화
-    ctx.strokeStyle = IMS_BLUE; ctx.lineWidth = 1.8 * k; roundRectPath(ctx, vx, vy - 7 * k, 19 * k, 14 * k, 3.5 * k); ctx.stroke();
+    ctx.strokeStyle = IMS_BLUE; ctx.lineWidth = 1.25 * k; roundRectPath(ctx, vx, vy - 7 * k, 19 * k, 14 * k, 3.5 * k); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(vx + 19 * k, vy - 2.5 * k); ctx.lineTo(vx + 27 * k, vy - 7 * k); ctx.lineTo(vx + 27 * k, vy + 7 * k); ctx.lineTo(vx + 19 * k, vy + 2.5 * k); ctx.stroke();
   }
   if (showB) { const y = h - bot, cy = y + bot / 2;
@@ -1889,7 +1885,7 @@ const DEV_SVG = {
     return `<g fill="${B[0]}"><rect x="27" y="46" width="2" height="12" rx="1"/><rect x="27" y="64" width="2" height="20" rx="1"/><rect x="27" y="88" width="2" height="20" rx="1"/><rect x="138" y="70" width="2" height="30" rx="1"/></g>
 <g${F}><rect x="29" y="8" width="109" height="207" rx="15" fill="${B[0]}" stroke="${B[1]}"/></g>
 <rect x="32.5" y="11.5" width="102" height="200" rx="11.5" fill="#FFF"/><rect x="68.5" y="16.5" width="30" height="9" rx="4.5" fill="#000"/>
-<g transform="translate(112 18.5) scale(.7)"><rect x="0" y="4.5" width="1.4" height="2.2" rx=".4" fill="#111"/><rect x="2" y="3.3" width="1.4" height="3.4" rx=".4" fill="#111"/><rect x="4" y="2" width="1.4" height="4.7" rx=".4" fill="#111"/><rect x="6" y=".6" width="1.4" height="6.1" rx=".4" fill="#111"/><rect x="9.3" y=".9" width="7.2" height="5.2" rx="1.6" fill="none" stroke="#111" stroke-opacity=".45" stroke-width=".7"/><rect x="10.3" y="1.9" width="5.2" height="3.2" rx=".9" fill="#111"/></g>
+<g transform="translate(110 18.5) scale(.7)"><rect x="0" y="4.5" width="1.4" height="2.2" rx=".4" fill="#111"/><rect x="2" y="3.3" width="1.4" height="3.4" rx=".4" fill="#111"/><rect x="4" y="2" width="1.4" height="4.7" rx=".4" fill="#111"/><rect x="6" y=".6" width="1.4" height="6.1" rx=".4" fill="#111"/><g fill="none" stroke="#111" stroke-width=".95" stroke-linecap="round"><path d="M9.2 2.9a5.2 5.2 0 0 1 7 0"/><path d="M10.7 4.5a2.9 2.9 0 0 1 4 0"/></g><circle cx="12.7" cy="6.1" r=".75" fill="#111"/><rect x="18" y=".9" width="7.2" height="5.2" rx="1.6" fill="none" stroke="#111" stroke-opacity=".45" stroke-width=".7"/><rect x="19" y="1.9" width="5.2" height="3.2" rx=".9" fill="#111"/></g>
 ${o.ims ? imsPhoneSvg(p, o) : ''}<rect x="64.5" y="205" width="38" height="2.6" rx="1.3" fill="#111"/>`; },
 };
 const DEV_OVER = { cam: p => `<rect x="17" y="82" width="88" height="70" fill="url(#${p}gl2)"/><rect x="17" y="82" width="88" height="70" fill="none" stroke="#1C1D1F" stroke-width="1.2"/>` };
@@ -1906,17 +1902,17 @@ const DEV_TEXTS = { player: o => { const K = plCol(o), tx = (o && o.tx) || {}, L
   cam: () => [[120.5, 76, 'W', 4, 400, '#55585D'], [144, 76, 'T', 4, 400, '#55585D'], [122, 104.4, 'MENU', 2.9, 400, '#5F6267', 'middle'], [138, 121.6, 'FUNC', 2.6, 400, '#5F6267', 'middle'], [138, 124.4, 'SET', 2.6, 400, '#5F6267', 'middle']],
   phone: o => { const tx = o.tx || {}, L = [[46.5, 23, cutT(tx.clock || '9:41', 6), 4.8, 700, '#111111']];
     if (o.ims) { L.push([83.5, 49.6, cutT(tx.imName || '이름', 10) + ' ›', 3.5, 500, '#111111', 'middle']);
-      L.push([51.2, 193.8, cutT(tx.imIn || 'Message', 24), 4, 400, tx.imIn ? '#111111' : '#8E8E93']); }
+      L.push([51.2, 193.1, cutT(tx.imIn || 'Message', 24), 4, 400, tx.imIn ? '#111111' : '#8E8E93']); }
     return L; } };
 /* 휴대폰 · 메시지 앱 화면: 위(뒤로 · 프사 · 이름 · 영상) + 아래(＋ · 입력창 · 마이크) */
 function imsPhoneSvg(p, o) { const src = o.av && IMG[o.av], cx = 83.5, cy = 38, r = 6.2;
   const av = src ? `<clipPath id="${p}ima"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><image href="${src}" xlink:href="${src}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${p}ima)"/>`
     : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#A5AAB3"/><circle cx="${cx}" cy="${cy - 1.6}" r="2.3" fill="#fff"/><path d="M${cx - 4} ${cy + 4.6}c1-2.8 7-2.8 8 0" fill="#fff"/>`;
   return `<path d="M32.5 23 V30 H134.5 V23 Z M32.5 30 H134.5 V52 H32.5 Z" fill="#F6F6F6"/><rect x="32.5" y="11.5" width="102" height="20" rx="11.5" fill="#F6F6F6"/><rect x="68.5" y="16.5" width="30" height="9" rx="4.5" fill="#000"/>
-<g transform="translate(112 18.5) scale(.7)"><rect x="0" y="4.5" width="1.4" height="2.2" rx=".4" fill="#111"/><rect x="2" y="3.3" width="1.4" height="3.4" rx=".4" fill="#111"/><rect x="4" y="2" width="1.4" height="4.7" rx=".4" fill="#111"/><rect x="6" y=".6" width="1.4" height="6.1" rx=".4" fill="#111"/><rect x="9.3" y=".9" width="7.2" height="5.2" rx="1.6" fill="none" stroke="#111" stroke-opacity=".45" stroke-width=".7"/><rect x="10.3" y="1.9" width="5.2" height="3.2" rx=".9" fill="#111"/></g>
+<g transform="translate(110 18.5) scale(.7)"><rect x="0" y="4.5" width="1.4" height="2.2" rx=".4" fill="#111"/><rect x="2" y="3.3" width="1.4" height="3.4" rx=".4" fill="#111"/><rect x="4" y="2" width="1.4" height="4.7" rx=".4" fill="#111"/><rect x="6" y=".6" width="1.4" height="6.1" rx=".4" fill="#111"/><g fill="none" stroke="#111" stroke-width=".95" stroke-linecap="round"><path d="M9.2 2.9a5.2 5.2 0 0 1 7 0"/><path d="M10.7 4.5a2.9 2.9 0 0 1 4 0"/></g><circle cx="12.7" cy="6.1" r=".75" fill="#111"/><rect x="18" y=".9" width="7.2" height="5.2" rx="1.6" fill="none" stroke="#111" stroke-opacity=".45" stroke-width=".7"/><rect x="19" y="1.9" width="5.2" height="3.2" rx=".9" fill="#111"/></g>
 <rect x="32.5" y="52" width="102" height=".3" fill="#D1D1D6"/>
-<path d="M40.6 34.4 l-3.4 3.6 3.4 3.6" fill="none" stroke="#0A84FF" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>${av}
-<g fill="none" stroke="#0A84FF" stroke-width=".9" stroke-linejoin="round"><rect x="121" y="35.6" width="6.6" height="5" rx="1.3"/><path d="M127.6 37.3 l2.6-1.5 v4.6 l-2.6-1.5"/></g>
+<path d="M40.6 34.4 l-3.4 3.6 3.4 3.6" fill="none" stroke="#0A84FF" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round"/>${av}
+<g fill="none" stroke="#0A84FF" stroke-width=".6" stroke-linejoin="round"><rect x="121" y="35.6" width="6.6" height="5" rx="1.3"/><path d="M127.6 37.3 l2.6-1.5 v4.6 l-2.6-1.5"/></g>
 <path d="M32.5 184 H134.5 V200 a11.5 11.5 0 0 1 -11.5 11.5 H44 a11.5 11.5 0 0 1 -11.5 -11.5 Z" fill="#F6F6F6"/><rect x="32.5" y="184" width="102" height=".3" fill="#D1D1D6"/>
 <circle cx="41.3" cy="191.6" r="4.4" fill="#E5E5EA"/><path d="M41.3 189.4 v4.4 M39.1 191.6 h4.4" stroke="#6C6C70" stroke-width=".8" stroke-linecap="round"/>
 <rect x="48" y="187.1" width="82" height="9" rx="4.5" fill="#FFF" stroke="#C7C7CC" stroke-width=".4"/>
@@ -2244,7 +2240,7 @@ const CHAR_COLORS = [
   { bub: '#E2E1F2', fg: '#151515', name: '#5A5891', av: '#EFE6D2', avfg: '#C5B48C', side: 'R' },
 ];
 const LOG_NAME = ['#C2652A', '#3C7FB9', '#3E8E5E', '#9A4FB0', '#B23B53'];
-const imsTail = side => `<svg class="ims-tail" viewBox="0 0 12 15" contenteditable="false" aria-hidden="true"><path fill="currentColor" d="${side === 'R' ? 'M0 1C1 9 5 13.6 12 15C7 15.7 3 15.2 0 13.6Z' : 'M12 1C11 9 7 13.6 0 15C5 15.7 9 15.2 12 13.6Z'}"/></svg>`;
+const imsTail = side => `<svg class="ims-tail" viewBox="0 0 16 20" contenteditable="false" aria-hidden="true"><path fill="currentColor" d="${side === 'R' ? 'M0 0H9C9 11 10.6 16.4 15.8 19.6C10.4 20.4 5.4 19.7 0 17.2Z' : 'M16 0H7C7 11 5.4 16.4 .2 19.6C5.6 20.4 10.6 19.7 16 17.2Z'}"/></svg>`;
 function newChar(name) {
   const i = S.chars.length, p = CHAR_COLORS[i % CHAR_COLORS.length];
   return { id: 'c' + uid(), name: name || ['달', '루', '별', '해'][i % 4] || '인물', handle: '', side: p.side,
@@ -2272,7 +2268,7 @@ function dqWrap(html, mode) {
 }
 function paraBodyHtml(p, m) {
   let tx = (m && m.html != null && htmlText(m.html) === p.text) ? m.html : (p.html || esc(p.text));
-  if (p.kind === 'dia') tx = dqWrap(tx, S.fmt.dq);
+  if (p.kind === 'dia') tx = dqWrap(tx, m && m.bub && charById(m.bub.char) && S.bubble.dqHide !== false ? 'hide' : S.fmt.dq);   // 말풍선 안 따옴표는 기본 숨김
   const ps = paraStyle(p, m);
   let out = `<span class="tx${ps.size ? ' sz-' + ps.size : ''}">${tx}</span>`;
   if (p.trans) {
@@ -2309,7 +2305,7 @@ function pageHtml(list, pi, pc, measure) {
     const pick = '<span class="pick" contenteditable="false"></span>';
     if (th === 'msg') {
       const read = bub.read > 0 ? `<span class="bub-read">${bub.read}</span>` : '';
-      html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="bub-row">${faceHtml(c, B.avSize)}<div class="bub-col">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}</div>` : ''}<div class="bub-line"><div class="bub">${body}</div>${B.ims && B.tail ? imsTail(side) : ''}${(read || time) ? `<div class="bub-meta" contenteditable="false">${read}${time ? `<span class="bub-time">${esc(time)}</span>` : ''}</div>` : ''}</div></div></div></div>`;
+      html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="bub-row">${faceHtml(c, B.avSize)}<div class="bub-col">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}</div>` : ''}<div class="bub-line"><div class="bub">${body}</div>${B.ims ? imsTail(side) : ''}${(read || time) ? `<div class="bub-meta" contenteditable="false">${read}${time ? `<span class="bub-time">${esc(time)}</span>` : ''}</div>` : ''}</div></div></div></div>`;
     } else if (th === 'quote') {
       html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="q-wrap"><div class="q-bar" contenteditable="false"></div><div class="q-body">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}${time ? ' · ' + esc(time) : ''}</div>` : ''}<div class="q-text">${body}</div></div></div></div>`;
     } else if (th === 'log') {
@@ -3199,10 +3195,11 @@ SHEETS.bubble = (B) => {
   /* 테마 공통 */
   B.append(h('div', { class: 'divider' }), h('div', { class: 'sec-t' }, '모양'),
     row('프사 보이기', tog('bubble.showAv')),
+    row('따옴표 숨기기', h('span', { class: 'hint', style: { margin: 0, flex: 1 } }, '말풍선 안 " "'), tog('bubble.dqHide')),
     row('이어 말하면', h('span', { class: 'hint', style: { margin: 0, flex: 1 } }, '프사·이름 생략'), tog('bubble.contHide')),
     row('“오늘” 붙이기', tog('bubble.today')),
     row('프사 크기', slider('bubble.avSize', 14, 52, 1, px)));
-  if (themesInUse().has('msg')) B.append(row('모서리', slider('bubble.radius', 4, 24, 1, px)), row('최대 너비', slider('bubble.maxw', 50, 92, 1, v => v + '%')), row('꼬리', tog('bubble.tail')));
+  if (themesInUse().has('msg')) B.append(row('모서리', slider('bubble.radius', 4, 24, 1, px)), row('최대 너비', slider('bubble.maxw', 50, 92, 1, v => v + '%')), row('말풍선 모양', seg('bubble.ims', [[false, '기본'], [true, '메시지 꼬리']])), S.bubble.ims ? '' : row('꼬리', tog('bubble.tail')));
 };
 const PRESET_KEYS = ['name', 'handle', 'av', 'bub', 'fg', 'nameColor', 'logColor', 'qbar', 'xmas', 'showName'];
 function presetRow(B, c) {
@@ -3240,7 +3237,7 @@ function charEditor(B, c) {
     const m = customSw(cur, cur && !pal.includes(cur.toUpperCase())); m.onclick = () => openPicker(cur, v => { cp(key, v, { merge: true }); m.setCur(v); }, () => reopen());
     w.append(m); return row(label, w); };
   if (c.av.type !== 'img') B.append(csw('프사 바탕', 'av.bg', ['#E6E1D8', '#DCE4EE', '#E8DCE4', '#151515']), csw('프사 그림', 'av.fg', ['#B9B1A3', '#FFFFFF', '#151515']));
-  if (TH.has('msg')) B.append(csw('말풍선', 'bub', ['#FFFFFF', '#F5E2B8', '#DDE8DA', '#E2E1F2']), csw('말풍선 글자', 'fg', ['#151515', '#FFFFFF']), csw('이름 색', 'nameColor', ['#5E5E57', '#151515']));
+  if (TH.has('msg')) B.append(csw('말풍선', 'bub', ['#FFFFFF', '#F5E2B8', '#DDE8DA', '#E2E1F2', '#E9E9EB', '#0A84FF']), csw('말풍선 글자', 'fg', ['#151515', '#FFFFFF']), csw('이름 색', 'nameColor', ['#5E5E57', '#151515']));
   if (TH.has('quote')) { if (!c.qbar) c.qbar = S.colors.qbar; B.append(csw('막대 색', 'qbar', ['#B08A33', '#151515', '#8FA7C9', '#B3202A']), csw('글자', 'fg', ['#151515', '#5E5E57']), csw('이름 색', 'nameColor', ['#5E5E57', '#B08A33'])); }
   if (TH.has('log')) B.append(csw('이름 색', 'logColor', LOG_NAME.map(x => x.toUpperCase())));
   /* 크리스마스 소품 */
