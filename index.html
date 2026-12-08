@@ -685,6 +685,19 @@ body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:non
 
 .polar-fonts{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;max-width:100%}.polar-fonts .chip{flex:none;white-space:nowrap}
 
+#flow.narr-it .pp.narr .tx,#flow.narr-it .pp.narr .trx{font-style:italic}
+/* 메시지 앱 말풍선: 무리의 마지막 말풍선 아래에 꼬리 (저장할 때도 그려지게 svg) */
+#flow.ims .th-msg.tail .bub{border-radius:var(--bub-r)}
+#flow.ims .th-msg .bub-row{gap:0}
+#flow.ims .th-msg .bub{box-shadow:none}
+#flow.ims .th-msg .bub-line{position:relative}
+.ims-tail{display:none}
+#flow.ims .th-msg.grp-end .ims-tail{display:block;position:absolute;bottom:0;width:12px;height:15px;color:var(--c-bub);pointer-events:none}
+#flow.ims .th-msg.side-R.grp-end .ims-tail{right:-6px}
+#flow.ims .th-msg.side-L.grp-end .ims-tail{left:-6px}
+#flow.ims .th-msg.side-R.grp-end .bub{border-bottom-right-radius:5px}
+#flow.ims .th-msg.side-L.grp-end .bub{border-bottom-left-radius:5px}
+
 </style>
 </head>
 <body>
@@ -944,7 +957,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-31';
+const APP_VER = 'p2d-33';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -960,17 +973,17 @@ const DEFAULT = {
   board: { ratio: 'auto', flip: false, width: 360, scale: 3, color: null, safe: true },
   bg: { type: 'none', solid: '#F5EFE3', grad: { stops: [{ p: 0, c: '#F6D6C8' }, { p: 1, c: '#C9D3EE' }], angle: 180, dir: 'linear' },
     image: { id: null, zoom: 1, x: 0.5, y: 0.5 }, design: { id: 'dots', colors: {}, params: {} }, opacity: 1, dark: 0, noise: { on: false, amt: 0.35 } },
-  deco: { band: { on: false, pattern: 'solid', pos: 'both', thick: 14, color: '#151515', color2: '#FFFFFF' },
+  deco: { band: { on: false, pattern: 'solid', pos: 'both', thick: 14, color: '#151515', color2: '#FFFFFF', im: { sb: true, time: '9:41', name: '', av: null, input: '' } },
     border: { on: false, style: 'solid', width: 1.5, radius: 0, color: '#9A9A94' } },
   note: { text: '', credit: '', maker: '', chara: '', size: 8, align: 'right', pos: 'bottom' },
   notes: [],
   pageDeco: {}, stkV: 2,
   pages: { mode: 'manual', sep: false, num: { on: true, style: 'frac', pos: 'bc' } },
   noteStyle: { font: 'same', size: 9, color: null, bgOn: false, bg: '#FFFFFF', arrow: true },
-  fmt: { spoil: 'block', qtext: null, dq: 'keep' },
+  fmt: { spoil: 'block', qtext: null, dq: 'keep', narrIt: false },
   sms: { on: true, style: 'bubble', side: 'R', bg: '#E9E9EB', fg: '#151515', accent: '#5B8DEF', brackets: false, head: true, maxw: 78 },
   hr: { map: { star: 'stars', dash: 'short' }, color: null, weight: 1, gap: 14, sym: 'diamond', symText: '♥', text: '시간이 흐르고' },
-  bubble: { showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24 },
+  bubble: { showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24, ims: false },
   chars: [],
   meta: {},
   layout: { mode: 'all', snap: true, txt: { dx: 0, dy: 0, r: 0, s: 1 }, para: {} },
@@ -1031,8 +1044,8 @@ function putImage(dataUrl) {
 }
 function gcImages() {
   if (typeof LIB !== 'undefined' && !LIB.loaded) return;   // 보관함을 다 읽기 전엔 지우지 않는다
-  const used = new Set([S.bg.image.id, ...S.chars.map(c => c.av.img), ...S.chars.map(c => c.av.src), ...stkRefs(S), S.tpl && S.tpl.av, ...(S.ui.looks || []).flatMap(p => lookRefs(p.look)), ...(S.ui.myStk || []).flatMap(m => [m.id, m.src]), ...(S.ui.favStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...Object.entries(S.ui.stkOpt || {}).flatMap(([t, o]) => stkRefs({ stickers: [{ t, o: o || {} }] })),   /* 만들고 있는 스티커(폴라로이드 사진 · 플레이어 앨범) */ ...(S.ui.recentStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...(S.ui.presets || []).flatMap(p => [p.av.img, p.av.src]), ...(typeof LIB !== 'undefined' ? LIB.list.flatMap(d => d.refs || []) : [])]);
-  for (const st of HIST.undo.concat(HIST.redo)) { try { const o = JSON.parse(st); used.add(o.bg.image.id); o.chars.forEach(c => { used.add(c.av.img); used.add(c.av.src); }); stkRefs(o).forEach(k => used.add(k)); if (o.tpl && o.tpl.av) used.add(o.tpl.av); } catch (_) {} }
+  const used = new Set([S.bg.image.id, ...S.chars.map(c => c.av.img), ...S.chars.map(c => c.av.src), ...stkRefs(S), S.tpl && S.tpl.av, S.deco.band.im && S.deco.band.im.av, ...(S.ui.looks || []).flatMap(p => lookRefs(p.look)), ...(S.ui.myStk || []).flatMap(m => [m.id, m.src]), ...(S.ui.favStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...Object.entries(S.ui.stkOpt || {}).flatMap(([t, o]) => stkRefs({ stickers: [{ t, o: o || {} }] })),   /* 만들고 있는 스티커(폴라로이드 사진 · 플레이어 앨범) */ ...(S.ui.recentStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...(S.ui.presets || []).flatMap(p => [p.av.img, p.av.src]), ...(typeof LIB !== 'undefined' ? LIB.list.flatMap(d => d.refs || []) : [])]);
+  for (const st of HIST.undo.concat(HIST.redo)) { try { const o = JSON.parse(st); used.add(o.bg.image.id); o.chars.forEach(c => { used.add(c.av.img); used.add(c.av.src); }); stkRefs(o).forEach(k => used.add(k)); if (o.tpl && o.tpl.av) used.add(o.tpl.av); if (o.deco && o.deco.band && o.deco.band.im) used.add(o.deco.band.im.av); } catch (_) {} }
   const gone = Object.keys(IMG).filter(k => !used.has(k));
   gone.forEach(k => delete IMG[k]);
   if (gone.length) { if (IDB_OK) idbTx('img', 'readwrite', st => gone.forEach(k => st.delete(k))).catch(() => {}); else _imgDirty = true; }
@@ -1431,6 +1444,54 @@ function drawBand(ctx, w, h, B) {
     ctx.restore();
   }
 }
+/* ── 띠 · 메시지: 위(상단바 · 뒤로 · 프사 · 이름 · 영상) / 아래(＋ · 입력창 · 마이크) ── */
+const IMS_BLUE = '#0A84FF', IMS_FONT = '-apple-system, "SF Pro Text", "Apple SD Gothic Neo", "Pretendard", system-ui, sans-serif';
+function imsBandH(B, w) { const k = (w || 360) / 360, I = B.im || {}; return { top: (I.sb === false ? 62 : 84) * k, bot: 50 * k }; }
+function imsFit(ctx, t, max) { if (ctx.measureText(t).width <= max) return t; const a = [...t]; while (a.length > 1 && ctx.measureText(a.join('') + '…').width > max) a.pop(); return a.join('') + '…'; }
+async function drawImsgBand(ctx, w, h, B) {
+  const k = w / 360, I = B.im || {}, { top, bot } = imsBandH(B, w), showT = B.pos !== 'bottom', showB = B.pos !== 'top';
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (showT) {
+    ctx.fillStyle = '#F6F6F6'; ctx.fillRect(0, 0, w, top); ctx.fillStyle = '#D1D1D6'; ctx.fillRect(0, top - .5 * k, w, .5 * k);
+    let y0 = 0;
+    if (I.sb !== false) { y0 = 22 * k; const cy = 13 * k;
+      ctx.fillStyle = '#111'; ctx.font = `600 ${13.5 * k}px ${IMS_FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(I.time || '9:41', 44 * k, cy + .5 * k);
+      const rx = w - 22 * k;   // 배터리
+      ctx.strokeStyle = 'rgba(17,17,17,.45)'; ctx.lineWidth = 1 * k; roundRectPath(ctx, rx - 22 * k, cy - 5.5 * k, 22 * k, 11 * k, 3.2 * k); ctx.stroke();
+      ctx.fillStyle = '#111'; roundRectPath(ctx, rx - 20 * k, cy - 3.5 * k, 16 * k, 7 * k, 1.8 * k); ctx.fill(); ctx.fillRect(rx + 1 * k, cy - 2 * k, 1.5 * k, 4 * k);
+      const wx = rx - 34 * k;  // 와이파이
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 1.6 * k; [7.5, 4.8].forEach(r => { ctx.beginPath(); ctx.arc(wx, cy + 4.5 * k, r * k, -Math.PI * .78, -Math.PI * .22); ctx.stroke(); });
+      ctx.beginPath(); ctx.arc(wx, cy + 4.5 * k, 1.5 * k, 0, 7); ctx.fill();
+      const sx = wx - 30 * k;  // 신호
+      [3, 5, 7.5, 10].forEach((hh, i) => { roundRectPath(ctx, sx + i * 4.4 * k, cy + 5 * k - hh * k, 3 * k, hh * k, .8 * k); ctx.fill(); }); }
+    const ny = y0 + (top - y0) / 2, cx = w / 2, r = 17 * k, acy = y0 + 4 * k + r;
+    ctx.strokeStyle = IMS_BLUE; ctx.lineWidth = 2.6 * k; ctx.beginPath(); ctx.moveTo(22 * k, ny - 9 * k); ctx.lineTo(13 * k, ny); ctx.lineTo(22 * k, ny + 9 * k); ctx.stroke();
+    const im = I.av && typeof IMG !== 'undefined' && IMG[I.av] ? await loadImg(IMG[I.av]) : null;
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, acy, r, 0, 7); ctx.clip();
+    if (im) { const s = Math.max(2 * r / im.width, 2 * r / im.height); ctx.drawImage(im, cx - im.width * s / 2, acy - im.height * s / 2, im.width * s, im.height * s); }
+    else { const g = ctx.createLinearGradient(0, acy - r, 0, acy + r); g.addColorStop(0, '#A9AEB6'); g.addColorStop(1, '#878C95'); ctx.fillStyle = g; ctx.fillRect(cx - r, acy - r, 2 * r, 2 * r);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, acy - 4 * k, 6.5 * k, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx, acy + 14 * k, 12 * k, 9 * k, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = '#111'; ctx.font = `500 ${10.5 * k}px ${IMS_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    const nm = imsFit(ctx, I.name || '이름', w * .5); ctx.fillText(nm, cx - 3 * k, acy + r + 12.5 * k);
+    const nw = ctx.measureText(nm).width; ctx.fillStyle = '#8E8E93'; ctx.font = `500 ${10 * k}px ${IMS_FONT}`; ctx.textAlign = 'left'; ctx.fillText('›', cx - 3 * k + nw / 2 + 2.5 * k, acy + r + 12.5 * k);
+    const vx = w - 46 * k, vy = ny - 1 * k;   // 영상 통화
+    ctx.strokeStyle = IMS_BLUE; ctx.lineWidth = 1.8 * k; roundRectPath(ctx, vx, vy - 7 * k, 19 * k, 14 * k, 3.5 * k); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(vx + 19 * k, vy - 2.5 * k); ctx.lineTo(vx + 27 * k, vy - 7 * k); ctx.lineTo(vx + 27 * k, vy + 7 * k); ctx.lineTo(vx + 19 * k, vy + 2.5 * k); ctx.stroke();
+  }
+  if (showB) { const y = h - bot, cy = y + bot / 2;
+    ctx.fillStyle = '#F6F6F6'; ctx.fillRect(0, y, w, bot); ctx.fillStyle = '#D1D1D6'; ctx.fillRect(0, y, w, .5 * k);
+    ctx.fillStyle = '#E5E5EA'; ctx.beginPath(); ctx.arc(27 * k, cy, 15 * k, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#6C6C70'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(27 * k, cy - 7 * k); ctx.lineTo(27 * k, cy + 7 * k); ctx.moveTo(20 * k, cy); ctx.lineTo(34 * k, cy); ctx.stroke();
+    const px = 52 * k, pw = w - px - 12 * k, ph = 34 * k;
+    ctx.fillStyle = '#FFF'; roundRectPath(ctx, px, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.strokeStyle = '#C7C7CC'; ctx.lineWidth = 1 * k; ctx.stroke();
+    ctx.font = `400 ${14.5 * k}px ${IMS_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = I.input ? '#111' : '#8E8E93';
+    ctx.fillText(imsFit(ctx, I.input || 'Message', pw - 46 * k), px + 14 * k, cy + .5 * k);
+    const mx = px + pw - 18 * k;  // 마이크
+    ctx.strokeStyle = '#8E8E93'; ctx.lineWidth = 1.6 * k; roundRectPath(ctx, mx - 3.5 * k, cy - 8 * k, 7 * k, 11 * k, 3.5 * k); ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx, cy, 6.5 * k, .1, Math.PI - .1); ctx.stroke(); ctx.beginPath(); ctx.moveTo(mx, cy + 6.5 * k); ctx.lineTo(mx, cy + 9.5 * k); ctx.stroke(); }
+  ctx.restore();
+}
 function roundRectPath(ctx, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function drawBorder(ctx, w, h, B) {
   const inset = 10, lw = B.width; ctx.save(); ctx.strokeStyle = B.color; ctx.lineWidth = lw;
@@ -1473,7 +1534,7 @@ async function paintBoard(canvas, cssW, cssH, S, dpr) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = bg.opacity; ctx.drawImage(layer, 0, 0); ctx.restore();
   if (bg.dark > 0) { ctx.fillStyle = `rgba(0,0,0,${bg.dark})`; ctx.fillRect(0, 0, cssW, cssH); }
   if (bg.noise && bg.noise.on) drawNoise(ctx, cssW, cssH, bg.noise.amt);
-  if (S.deco.band.on) drawBand(ctx, cssW, cssH, S.deco.band);
+  if (S.deco.band.on) { if (S.deco.band.pattern === 'imsg') await drawImsgBand(ctx, cssW, cssH, S.deco.band); else drawBand(ctx, cssW, cssH, S.deco.band); }
   if (S.deco.border.on) drawBorder(ctx, cssW, cssH, S.deco.border);
 }
 /* 썸네일(디자인 고르기 칸)용 */
@@ -1759,6 +1820,8 @@ const FRAMES = {
   cam: { name: '디카', dev: true, slot: [17, 82, 88, 70], crop: [7, 61, 155, 102] },
   phone: { name: '휴대폰', dev: true, slot: [37, 32, 93, 168], crop: [27, 8, 113, 207] },
 };
+/* 휴대폰 '메시지 앱 화면'이면 위아래 바 사이로 글자리를 줄인다 */
+function devSlot(kind, o) { return kind === 'phone' && o && o.ims ? [37, 56, 93, 126] : FRAMES[kind].slot; }
 const TPL_ORDER = ['card', 'photo', 'player', 'cam', 'phone', 'tl', 'feed'];
 const CARD_ORDER = ['card', 'photo', 'player', 'cam', 'phone'];
 
@@ -1827,7 +1890,7 @@ const DEV_SVG = {
 <g${F}><rect x="29" y="8" width="109" height="207" rx="15" fill="${B[0]}" stroke="${B[1]}"/></g>
 <rect x="32.5" y="11.5" width="102" height="200" rx="11.5" fill="#FFF"/><rect x="68.5" y="16.5" width="30" height="9" rx="4.5" fill="#000"/>
 <g transform="translate(112 18.5) scale(.7)"><rect x="0" y="4.5" width="1.4" height="2.2" rx=".4" fill="#111"/><rect x="2" y="3.3" width="1.4" height="3.4" rx=".4" fill="#111"/><rect x="4" y="2" width="1.4" height="4.7" rx=".4" fill="#111"/><rect x="6" y=".6" width="1.4" height="6.1" rx=".4" fill="#111"/><rect x="9.3" y=".9" width="7.2" height="5.2" rx="1.6" fill="none" stroke="#111" stroke-opacity=".45" stroke-width=".7"/><rect x="10.3" y="1.9" width="5.2" height="3.2" rx=".9" fill="#111"/></g>
-<rect x="64.5" y="205" width="38" height="2.6" rx="1.3" fill="#111"/>`; },
+${o.ims ? imsPhoneSvg(p, o) : ''}<rect x="64.5" y="205" width="38" height="2.6" rx="1.3" fill="#111"/>`; },
 };
 const DEV_OVER = { cam: p => `<rect x="17" y="82" width="88" height="70" fill="url(#${p}gl2)"/><rect x="17" y="82" width="88" height="70" fill="none" stroke="#1C1D1F" stroke-width="1.2"/>` };
 /* 플레이어 몸체 색: 어두우면 흰 아이콘, 밝으면 검은 아이콘 */
@@ -1841,7 +1904,23 @@ const DEV_TEXTS = { player: o => { const K = plCol(o), tx = (o && o.tx) || {}, L
     if (tx.artist) L.push([22, tx.song ? 158.5 : 154, cutT(tx.artist, 23), 4.8, 400, K.tx]);
     return L; },
   cam: () => [[120.5, 76, 'W', 4, 400, '#55585D'], [144, 76, 'T', 4, 400, '#55585D'], [122, 104.4, 'MENU', 2.9, 400, '#5F6267', 'middle'], [138, 121.6, 'FUNC', 2.6, 400, '#5F6267', 'middle'], [138, 124.4, 'SET', 2.6, 400, '#5F6267', 'middle']],
-  phone: () => [[46.5, 23, '9:41', 4.8, 700, '#111111']] };
+  phone: o => { const tx = o.tx || {}, L = [[46.5, 23, cutT(tx.clock || '9:41', 6), 4.8, 700, '#111111']];
+    if (o.ims) { L.push([83.5, 49.6, cutT(tx.imName || '이름', 10) + ' ›', 3.5, 500, '#111111', 'middle']);
+      L.push([51.2, 193.8, cutT(tx.imIn || 'Message', 24), 4, 400, tx.imIn ? '#111111' : '#8E8E93']); }
+    return L; } };
+/* 휴대폰 · 메시지 앱 화면: 위(뒤로 · 프사 · 이름 · 영상) + 아래(＋ · 입력창 · 마이크) */
+function imsPhoneSvg(p, o) { const src = o.av && IMG[o.av], cx = 83.5, cy = 38, r = 6.2;
+  const av = src ? `<clipPath id="${p}ima"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><image href="${src}" xlink:href="${src}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${p}ima)"/>`
+    : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#A5AAB3"/><circle cx="${cx}" cy="${cy - 1.6}" r="2.3" fill="#fff"/><path d="M${cx - 4} ${cy + 4.6}c1-2.8 7-2.8 8 0" fill="#fff"/>`;
+  return `<path d="M32.5 23 V30 H134.5 V23 Z M32.5 30 H134.5 V52 H32.5 Z" fill="#F6F6F6"/><rect x="32.5" y="11.5" width="102" height="20" rx="11.5" fill="#F6F6F6"/><rect x="68.5" y="16.5" width="30" height="9" rx="4.5" fill="#000"/>
+<g transform="translate(112 18.5) scale(.7)"><rect x="0" y="4.5" width="1.4" height="2.2" rx=".4" fill="#111"/><rect x="2" y="3.3" width="1.4" height="3.4" rx=".4" fill="#111"/><rect x="4" y="2" width="1.4" height="4.7" rx=".4" fill="#111"/><rect x="6" y=".6" width="1.4" height="6.1" rx=".4" fill="#111"/><rect x="9.3" y=".9" width="7.2" height="5.2" rx="1.6" fill="none" stroke="#111" stroke-opacity=".45" stroke-width=".7"/><rect x="10.3" y="1.9" width="5.2" height="3.2" rx=".9" fill="#111"/></g>
+<rect x="32.5" y="52" width="102" height=".3" fill="#D1D1D6"/>
+<path d="M40.6 34.4 l-3.4 3.6 3.4 3.6" fill="none" stroke="#0A84FF" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>${av}
+<g fill="none" stroke="#0A84FF" stroke-width=".9" stroke-linejoin="round"><rect x="121" y="35.6" width="6.6" height="5" rx="1.3"/><path d="M127.6 37.3 l2.6-1.5 v4.6 l-2.6-1.5"/></g>
+<path d="M32.5 184 H134.5 V200 a11.5 11.5 0 0 1 -11.5 11.5 H44 a11.5 11.5 0 0 1 -11.5 -11.5 Z" fill="#F6F6F6"/><rect x="32.5" y="184" width="102" height=".3" fill="#D1D1D6"/>
+<circle cx="41.3" cy="191.6" r="4.4" fill="#E5E5EA"/><path d="M41.3 189.4 v4.4 M39.1 191.6 h4.4" stroke="#6C6C70" stroke-width=".8" stroke-linecap="round"/>
+<rect x="48" y="187.1" width="82" height="9" rx="4.5" fill="#FFF" stroke="#C7C7CC" stroke-width=".4"/>
+<g fill="none" stroke="#8E8E93" stroke-width=".6" stroke-linecap="round"><rect x="124.6" y="188.9" width="2.2" height="3.8" rx="1.1"/><path d="M123.9 191.6 a1.8 1.8 0 0 0 3.6 0 M125.7 193.4 v1.1"/></g>`; }
 function devSvg(kind, k, o, p, sh) { const [cx0, cy0] = FRAMES[kind].crop, shId = p + 'sh';
   const F = sh ? ` filter="url(#${shId})"` : '', shf = sh ? shFilter(shId, sh.dx / k, sh.dy / k, sh.sd / k, sh.col, sh.op) : '';
   const tr = `translate(${f1(-cx0 * k)} ${f1(-cy0 * k)}) scale(${f1(k)})`;
@@ -1868,7 +1947,7 @@ function frameLayout() {
   const W = S.board.width, H = tplBoardH(); let R = { x: 0, y: 0, w: W, h: H, fixed: false };
   const plan = [];
   for (const sp of frameSpecs()) { const F = FRAMES[sp.kind], g = sp.g, m = Math.max(0, g.m), tr = (sp.kind === 'card' || sp.kind === 'photo') && typeof aniOf === 'function' && aniOf().tail !== 'none' && !FRAMES[sp.kind].dev ? 2 * Math.min(44, R.w * .12) : 0, aw = Math.max(40, R.w - 2 * m - tr), ah = Math.max(40, R.h - 2 * m), pad = Math.max(0, g.pad);
-    if (F.dev) { const [, , cw, chh] = F.crop, [sx, sy, sw, sh] = F.slot, [cx0, cy0] = F.crop; let k = aw * g.w / cw; if (chh * k > ah) k = ah / chh;
+    if (F.dev) { const [, , cw, chh] = F.crop, [sx, sy, sw, sh] = devSlot(sp.kind, sp.o), [cx0, cy0] = F.crop; let k = aw * g.w / cw; if (chh * k > ah) k = ah / chh;
       const X = R.x + (R.w - cw * k) / 2, Y = R.y + (R.h - chh * k) / 2, pin = Math.min(pad, sw * k / 4);
       plan.push({ sp, X, Y, Wf: cw * k, Hf: chh * k, k, fixed: true });
       R = { x: X + (sx - cx0) * k + pin, y: Y + (sy - cy0) * k + pin, w: sw * k - 2 * pin, h: sh * k - 2 * pin, fixed: true }; continue; }
@@ -2165,6 +2244,7 @@ const CHAR_COLORS = [
   { bub: '#E2E1F2', fg: '#151515', name: '#5A5891', av: '#EFE6D2', avfg: '#C5B48C', side: 'R' },
 ];
 const LOG_NAME = ['#C2652A', '#3C7FB9', '#3E8E5E', '#9A4FB0', '#B23B53'];
+const imsTail = side => `<svg class="ims-tail" viewBox="0 0 12 15" contenteditable="false" aria-hidden="true"><path fill="currentColor" d="${side === 'R' ? 'M0 1C1 9 5 13.6 12 15C7 15.7 3 15.2 0 13.6Z' : 'M12 1C11 9 7 13.6 0 15C5 15.7 9 15.2 12 13.6Z'}"/></svg>`;
 function newChar(name) {
   const i = S.chars.length, p = CHAR_COLORS[i % CHAR_COLORS.length];
   return { id: 'c' + uid(), name: name || ['달', '루', '별', '해'][i % 4] || '인물', handle: '', side: p.side,
@@ -2229,7 +2309,7 @@ function pageHtml(list, pi, pc, measure) {
     const pick = '<span class="pick" contenteditable="false"></span>';
     if (th === 'msg') {
       const read = bub.read > 0 ? `<span class="bub-read">${bub.read}</span>` : '';
-      html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="bub-row">${faceHtml(c, B.avSize)}<div class="bub-col">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}</div>` : ''}<div class="bub-line"><div class="bub">${body}</div>${(read || time) ? `<div class="bub-meta" contenteditable="false">${read}${time ? `<span class="bub-time">${esc(time)}</span>` : ''}</div>` : ''}</div></div></div></div>`;
+      html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="bub-row">${faceHtml(c, B.avSize)}<div class="bub-col">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}</div>` : ''}<div class="bub-line"><div class="bub">${body}</div>${B.ims && B.tail ? imsTail(side) : ''}${(read || time) ? `<div class="bub-meta" contenteditable="false">${read}${time ? `<span class="bub-time">${esc(time)}</span>` : ''}</div>` : ''}</div></div></div></div>`;
     } else if (th === 'quote') {
       html += `<div class="${cls}" data-k="${esc(p.key)}" style="${vars}">${pick}<div class="q-wrap"><div class="q-bar" contenteditable="false"></div><div class="q-body">${c.showName !== false ? `<div class="bub-name" contenteditable="false">${name}${time ? ' · ' + esc(time) : ''}</div>` : ''}<div class="q-text">${body}</div></div></div></div>`;
     } else if (th === 'log') {
@@ -2296,7 +2376,7 @@ function autoPack(chunks, ratio) {
   return out.length ? out : [[]];
 }
 function renderBoard() {
-  const flow = $('#flow');
+  const flow = $('#flow'); flow.classList.toggle('narr-it', !!S.fmt.narrIt);
   const all = parse(S.src); PARAS = all.filter(p => p.kind !== 'break');
   applyVars();
   let pages = splitPages(all);
@@ -2305,6 +2385,7 @@ function renderBoard() {
   PAGE.list = pages; PAGE.count = pages.length; PAGE.cur = Math.max(0, Math.min(PAGE.cur, PAGE.count - 1));
   const { html, tlIdx } = pageHtml(pages[PAGE.cur], PAGE.cur, PAGE.count);
   flow.innerHTML = html;
+  if (S.bubble.ims) flow.querySelectorAll('.bubp.th-msg').forEach(e => { const n = e.nextElementSibling; e.classList.toggle('grp-end', !(n && n.classList.contains('cont') && n.classList.contains('th-msg'))); });
   /* 타임라인 답글 줄: 다음 글이 답글이면 이 글 프사 아래로 선 */
   const nodes = $$('.pp', flow);
   for (let j = 1; j < tlIdx.length; j++) if (tlIdx[j].reply && tlIdx[j].tgt === tlIdx[j - 1].i && tlIdx[j].i === tlIdx[j - 1].i + 1) nodes[tlIdx[j - 1].i].classList.add('threaded');
@@ -2335,7 +2416,10 @@ function applyVars() {
   };
   for (const k in v) b.style.setProperty(k, v[k]);
   const flow = $('#flow');
-  const sl = textSlot(); flow.style.padding = sl ? `${f1(sl.y)}px ${f1(sl.W - sl.x - sl.w)}px ${f1(sl.H - sl.y - sl.h)}px ${f1(sl.x)}px` : st.pad + 'px';
+  const sl = textSlot(), Bd = S.deco.band, ims = Bd.on && Bd.pattern === 'imsg' ? imsBandH(Bd, S.board.width) : null;
+  flow.style.padding = sl ? `${f1(sl.y)}px ${f1(sl.W - sl.x - sl.w)}px ${f1(sl.H - sl.y - sl.h)}px ${f1(sl.x)}px`
+    : ims ? `${f1(st.pad + (Bd.pos !== 'bottom' ? ims.top : 0))}px ${st.pad}px ${f1(st.pad + (Bd.pos !== 'top' ? ims.bot : 0))}px` : st.pad + 'px';
+  flow.classList.toggle('ims', !!S.bubble.ims);
   flow.classList.toggle('spoil-blur', S.fmt.spoil === 'blur');
   if (S.fmt.qtext) b.style.setProperty('--c-qtext', S.fmt.qtext); else b.style.removeProperty('--c-qtext');
   flow.dataset.valign = sl ? 'center' : ratio ? st.valign : 'top';
@@ -2543,21 +2627,30 @@ function applyFmt(kind) {
   else if (kind === 'italic') document.execCommand('italic');
   else if (kind === 'underline') document.execCommand('underline');
   else if (kind === 'strike') document.execCommand('strikeThrough');
-  else if (kind === 'spoil') {
-    document.execCommand('hiliteColor', false, 'rgb(4, 5, 6)');
-    $$('[style*="background-color"]', flowEl()).forEach(el => { if (/rgb\(4,\s*5,\s*6\)/.test(el.style.backgroundColor)) { el.style.backgroundColor = ''; el.classList.add('spoil'); if (!el.getAttribute('style')) el.removeAttribute('style'); } });
-  }
-  else if (kind === 'hl') {
-    document.execCommand('hiliteColor', false, 'rgb(1, 2, 3)');
-    $$('[style*="background-color"]', flowEl()).forEach(el => { if (/rgb\(1,\s*2,\s*3\)/.test(el.style.backgroundColor)) { el.style.backgroundColor = ''; el.classList.add('hl'); if (!el.getAttribute('style')) el.removeAttribute('style'); } });
-  } else if (kind === 'color') {
-    document.execCommand('foreColor', false, S.colors.fmt);
-  } else if (kind === 'clear') {
+  /* 형광펜 · 가리기 · 글자색은 브라우저 명령(execCommand) 대신 직접 감싼다 — iOS Safari가 문단 전체를 칠하거나 글자를 바꿔 서식이 풀리던 문제 */
+  else if (kind === 'spoil') wrapRange(r, () => { const x = document.createElement('span'); x.className = 'spoil'; return x; });
+  else if (kind === 'hl') wrapRange(r, () => { const x = document.createElement('span'); x.className = 'hl'; return x; });
+  else if (kind === 'color') wrapRange(r, () => { const x = document.createElement('span'); x.style.color = S.colors.fmt; return x; });
+  else if (kind === 'clear') {
     const r2 = selRange();
     document.execCommand('removeFormat');
     if (r2) $$('.hl, .spoil, b, strong, i, em, u, s, strike, [style]', flowEl()).forEach(el => { if (el.closest('.bub-face, .pick, .dash')) return; if (r2.intersectsNode(el) && el.closest('.tx, .trx, .ttl, .sub')) unwrap(el); });
   }
-  syncSelectionParas(r);
+  syncSelectionParas(selRange() || r);
+}
+/* 고른 범위의 글자만 잘라 감싼다. 글 칸(.tx · .trx · .ttl · .sub) 밖, 따옴표 표시(.q), 프사는 건드리지 않는다 */
+function wrapRange(r, make) {
+  const root = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => r.intersectsNode(n) && n.nodeValue.length && n.parentElement.closest('.tx, .trx, .ttl, .sub') && !n.parentElement.closest('.q, .bub-face, .pick, .dash, [contenteditable="false"]') ? 1 : 3 });
+  const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
+  const sc = r.startContainer, so = r.startOffset, ec = r.endContainer, eo = r.endOffset, out = [];
+  nodes.forEach(n => {
+    let a = n === sc ? so : 0, b = n === ec ? eo : n.nodeValue.length; if (b <= a) return;
+    let t = n; if (a > 0) t = t.splitText(a); if (b - a < t.nodeValue.length) t.splitText(b - a);
+    const w = make(); t.parentNode.insertBefore(w, t); w.appendChild(t); out.push(w);
+  });
+  if (out.length) { const s = getSelection(), nr = document.createRange(); nr.setStartBefore(out[0]); nr.setEndAfter(out[out.length - 1]); s.removeAllRanges(); s.addRange(nr); }
+  return out;
 }
 function unwrap(el) { const p = el.parentNode; if (!p) return; while (el.firstChild) p.insertBefore(el.firstChild, el); p.removeChild(el); p.normalize(); }
 function syncSelectionParas(r) {
@@ -2699,7 +2792,7 @@ const RESET = {
   font: ['style.font', 'style.size', 'style.lh', 'style.ls'], align: ['style.align', 'style.brk', 'style.gap', 'style.pad', 'style.valign'],
   title: ['title.font', 'title.size', 'title.subSize', 'title.pos', 'title.align', 'title.color', 'title.subColor'],
   color: ['colors', 'fx', 'fmt.qtext'], bg: ['bg', 'deco', 'board.color'], board: ['board'], note: ['noteStyle'],
-  bubble: ['bubble'], sms: ['sms'], hr: ['hr'], fmt: ['fmt.spoil', 'fmt.dq'], card: TPL_RESET, frame: TPL_RESET };
+  bubble: ['bubble'], sms: ['sms'], hr: ['hr'], fmt: ['fmt.spoil', 'fmt.dq', 'fmt.narrIt'], card: TPL_RESET, frame: TPL_RESET };
 function resetSheet(name) {
   checkpoint();
   const getP = (o, k) => k.split('.').reduce((a, x) => a == null ? a : a[x], o);
@@ -2930,7 +3023,9 @@ function designOptions(B, d) {
 function decoControls(B) {
   const b = S.deco.band, r = S.deco.border;
   B.append(h('div', { class: 'sec-t' }, '띠'), row('띠 켜기', tog('deco.band.on')));
-  if (b.on) B.append(row('무늬', seg('deco.band.pattern', [['solid', '단색'], ['check', '체크'], ['dot', '도트']])), row('위치', seg('deco.band.pos', [['top', '위'], ['bottom', '아래'], ['both', '위아래']])),
+  if (b.on) B.append(row('무늬', seg('deco.band.pattern', [['solid', '단색'], ['check', '체크'], ['dot', '도트'], ['imsg', '메시지']], { after: v => { reopen(); if (v === 'imsg') askImsBubbles(); } })), row('위치', seg('deco.band.pos', [['top', '위'], ['bottom', '아래'], ['both', '위아래']])));
+  if (b.on && b.pattern === 'imsg') imsRows(B, b.im || {}, (k, v, live) => set('deco.band.im.' + k, v, { merge: !!live }), true);
+  else if (b.on) B.append(
     row('두께', slider('deco.band.thick', 4, 48, 1, px)), row('색', colorSw('deco.band.color', { pal: ['#151515', '#B3202A', '#2E6B4A', '#8FA7C9'] })), b.pattern !== 'solid' ? row('두 번째 색', colorSw('deco.band.color2', { pal: ['#FFFFFF', '#F5E2B8'] })) : '');
   B.append(h('div', { class: 'divider' }), h('div', { class: 'sec-t' }, '테두리'), row('테두리 켜기', tog('deco.border.on')));
   if (r.on) B.append(row('선', seg('deco.border.style', [['solid', '단선'], ['double', '이중선'], ['dotted', '점선'], ['dashed', '파선']])), row('두께', slider('deco.border.width', 0.5, 6, 0.25, px)),
@@ -3329,12 +3424,35 @@ SHEETS.fmt = (B, R) => {
     row('마크다운', tog('opts.md')), h('p', { class: 'hint' }, '**굵게** ==형광펜== ~~취소선~~ __밑줄__ *기울임* ||가리기||, 줄 앞 # ## -# > ->가운데<-'),
     row('<br>(번역)', tog('opts.brTrans')), h('p', { class: 'hint' }, '원문<br>(번역) 형식으로 붙여 넣으면 괄호를 빼고 번역으로 읽어요. *(번역)* 처럼 감싸거나 다음 줄을 <br>(번역)으로 시작해도 돼요.'),
     row('번역 앞 —', tog('opts.emdash')), h('p', { class: 'hint' }, '번역 줄 맨 앞에 줄표(—)를 붙여요.'),
+    row('지문 기울이기', tog('fmt.narrIt')), h('p', { class: 'hint' }, '지문을 모두 기울여요. 지문 안의 *기울임*은 따로 바뀌지 않고, 굵게 · 형광펜 같은 다른 서식은 그대로 돼요.'),
     row('대사 따옴표', seg('fmt.dq', [['keep', '그대로'], ['curly', '굽은 “ ”'], ['hide', '안 보이게']])), h('p', { class: 'hint' }, '대사 맨 앞 · 맨 뒤 따옴표만 바꿔요. 입력한 글은 그대로예요.'),
     row('[메시지]', tog('sms.on')), h('p', { class: 'hint' }, '[ ] 로 감싼 줄은 메시지가 돼요. <[왼쪽] · [오른쪽]> 처럼 꺾쇠로 위치를 정해요.'),
     h('div', { class: 'divider' }), h('div', { class: 'sec-t' }, '가리기'),
     row('방식', seg('fmt.spoil', [['block', '막대로 가리기'], ['blur', '흐리게']])),
     h('p', { class: 'hint' }, '형광펜 · 인용 색은 꾸미기 › 색에 있어요.'));
 };
+
+/* ── 메시지 앱(띠 · 휴대폰 템플릿) 공통 입력칸 ── */
+function imsRows(B, I, put, band) {
+  const inp = (k, ph, max) => { const el = h('input', { class: 'txt', placeholder: ph, value: I[k] || '', maxlength: max }); el.addEventListener('input', () => put(k, el.value, true)); return el; };
+  const avBtn = h('button', { class: 'btn-sm', onclick: async () => { const f = await pickFile(); if (!f) return; const url = await readImage(f, 1200); openCrop(url, { shape: 'circle', ratio: '1:1', lock: true }, out => { put('av', putImage(out)); setTimeout(reopen, 0); }); } }, I.av ? '사진 바꾸기' : '사진 넣기');
+  B.append(h('div', { class: 'sec-t' }, '위 · 대화 상대'), row('프사', avBtn, ...(I.av ? [h('button', { class: 'btn-sm', onclick: () => { put('av', null); setTimeout(reopen, 0); } }, '빼기')] : [])), row('이름', inp('name', '이름', 20)));
+  if (band) B.append(row('상단바', h('span', { class: 'hint', style: { margin: 0, flex: 1 } }, '시계 · 배터리'), tog('deco.band.im.sb')));
+  if (!band || I.sb !== false) B.append(row('시간', inp(band ? 'time' : 'clock', '9:41', 8)));
+  B.append(h('div', { class: 'sec-t' }, '아래 · 입력창'), row('입력창 글', inp(band ? 'input' : 'imIn', '비우면 Message', 40)),
+    row('말풍선', h('button', { class: 'btn-sm', onclick: askImsBubbles }, '메시지 앱처럼 바꾸기')));
+}
+function askImsBubbles() {
+  showDialog('말풍선도 메시지 앱처럼 바꿀까요?', '예를 누르면 보낸 쪽(오른쪽)은 파랑, 받은 쪽(왼쪽)은 회색 말풍선이 되고, 말풍선 옆 프사와 이름은 숨겨요. 되돌리기로 언제든 돌아갈 수 있어요.',
+    [['아니요 · 지금 그대로', null], ['예 · 파랑 · 회색', applyImsBubbles, true]]);
+}
+function applyImsBubbles() {
+  checkpoint();
+  Object.assign(S.bubble, { theme: 'msg', tail: true, showAv: false, radius: 17, ims: true });
+  S.chars.forEach(c => { if (c.side === 'R') { c.bub = '#0A84FF'; c.fg = '#FFFFFF'; } else { c.bub = '#E9E9EB'; c.fg = '#151515'; } c.showName = false; });
+  Object.values(S.meta).forEach(m => { if (m && m.bub && m.bub.theme && m.bub.theme !== 'msg') m.bub.theme = 'msg'; });
+  persist(); renderAll(); toast && toast('메시지 앱 말풍선으로 바꿨어요');
+}
 
 /* ═══════════ 스티커 · 도형 · 레이어 시트 (2-B) ═══════════ */
 Object.assign(SHEET_TITLE, { sticker: '스티커', shape: '도형', layers: '레이어' });
@@ -3568,7 +3686,7 @@ Object.assign(SHEET_TITLE, { card: '템플릿' });
 function tplThumb(id) {
   if (!FRAMES[id]) return `<svg viewBox="0 0 167 223"><path d="M50 80l67 67M117 80l-67 67" stroke="currentColor" stroke-opacity=".25" stroke-width="4" stroke-linecap="round"/></svg>`;
   const F = FRAMES[id], p = 'th' + id, o = S.tpl; let W, H, d, slot;
-  if (F.dev) { const [, , cw, chh] = F.crop, k = 1, [sx, sy, sw, sh] = F.slot, [cx0, cy0] = F.crop; W = cw; H = chh; d = devSvg(id, k, o, p, null); slot = [sx - cx0, sy - cy0, sw, sh]; }
+  if (F.dev) { const [, , cw, chh] = F.crop, k = 1, [sx, sy, sw, sh] = devSlot(id, o), [cx0, cy0] = F.crop; W = cw; H = chh; d = devSvg(id, k, o, p, null); slot = [sx - cx0, sy - cy0, sw, sh]; }
   else { W = 143; H = { card: 130, photo: 150, tl: 120, feed: 170 }[id]; const u = 1, hd = F.hdr(u, o), ft = F.ftr(u, o), pl = F.padL ? F.padL(u) : 12; d = flexSvg(id, W, H, o, p, null); slot = [pl, hd + 10, W - pl - 12, H - hd - ft - 20]; }
   const lc = id === 'player' && plCol(o).dk ? 'rgba(255,255,255,.8)' : 'rgba(26,26,26,.5)', [sx, sy, sw, sh] = slot;
   const lines = [62, 92, 80, 48, 86].map((w, i) => `<rect x="${f1(sx + sw * (1 - w / 100) / 2)}" y="${f1(sy + sh / 2 - 15 + i * 7)}" width="${f1(sw * w / 100)}" height="3.2" rx="1.6" fill="${lc}"/>`).join('');
@@ -3591,7 +3709,10 @@ function tplSheet(B) {
   B.append(h('p', { class: 'hint' }, '템플릿은 지금 판 배경 위에 덮여요. 배치 모드에서 글과 함께 옮기고 키울 수 있어요.' + (RATIO[S.board.ratio] ? '' : ' 판 비율이 자동이면 4:5로 그려요.')));
   if (!tplOn()) return;
   const tx = (k, ph, max = 24) => { const el = h('input', { class: 'txt', placeholder: ph, value: T.tx[k] || '', maxlength: max }); el.addEventListener('input', () => set('tpl.tx.' + k, el.value, { merge: true })); return el; };
-  if (T.id === 'phone') B.append(row('테두리', chipsEl([['black', '블랙'], ['silver', '실버'], ['white', '화이트']], T.bezel, v => upd('bezel', v))));
+  if (T.id === 'phone') { B.append(row('테두리', chipsEl([['black', '블랙'], ['silver', '실버'], ['white', '화이트']], T.bezel, v => upd('bezel', v))),
+    row('화면', chipsEl([['plain', '빈 화면'], ['ims', '메시지 앱']], T.ims ? 'ims' : 'plain', v => { set('tpl.ims', v === 'ims'); setTimeout(reopen, 0); if (v === 'ims') askImsBubbles(); })));
+    if (T.ims) imsRows(B, { ...(T.tx || {}), name: (T.tx || {}).imName, av: T.av }, (k, v, live) => k === 'av' ? set('tpl.av', v) : set('tpl.tx.' + (k === 'name' ? 'imName' : k), v, { merge: !!live }), false);
+    else B.append(row('시간', tx('clock', '9:41', 8))); }
   if (T.id === 'player') B.append(row('플레이어 색', swRowS(T.pc || '#161616', [['#161616', '블랙'], ['#FAFAF8', '화이트'], ['#F3D9E2', '핑크'], ['#DCE6F2', '하늘']], (v, live) => { set('tpl.pc', v || '#161616', { merge: live }); if (!live) setTimeout(reopen, 0); })),
     row('노래 제목', tx('song', '노래 제목 (비우면 안 보여요)', 30)), row('가수', tx('artist', '가수 이름', 30)),
     row('판 채우기', tog('tpl.fill')), h('p', { class: 'hint' }, '켜면 판 전체를 플레이어 색으로 채워요(판 배경 대신).'));
@@ -4473,7 +4594,7 @@ function lookApply(L, msg) {
   if (typeof ensureFont === 'function') { ensureFont(S.style.font); if (S.title.font !== 'same') ensureFont(S.title.font); }
   persist(); renderAll(); if (msg) toast(msg);
 }
-const lookRefs = L => [L && L.bg && L.bg.image && L.bg.image.id].filter(Boolean);
+const lookRefs = L => [L && L.bg && L.bg.image && L.bg.image.id, L && L.deco && L.deco.band && L.deco.band.im && L.deco.band.im.av].filter(Boolean);
 
 /* ── 추천 조합: 배경 · 틀 · 글꼴 (+ 스티커) 묶음. tags로 글 분위기 · 길이에 맞춘다 ── */
 const GP = n => { const g = GRAD_PRESETS.find(x => x[0] === n); return { type: 'grad', grad: { stops: g[1].map(([c, p]) => ({ c, p })), angle: g[2], dir: 'linear' } }; };
