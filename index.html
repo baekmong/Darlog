@@ -2,7 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<script>/* iPhone · iPad만: 입력칸을 누를 때 화면이 확대되지 않게 (iOS는 이렇게 해도 손가락 확대는 된다. 안드로이드는 손가락 확대까지 막혀서 넣지 않는다) */
+(function () { var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); if (!ios) return; var m = document.querySelector('meta[name=viewport]'); if (m) m.setAttribute('content', m.getAttribute('content').replace('initial-scale=1', 'initial-scale=1, maximum-scale=1')); })();</script>
 <title>DARLOG</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DARLOG">
@@ -985,7 +987,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-41';
+const APP_VER = 'p2d-42';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
