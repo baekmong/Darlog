@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>DARLOG</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DARLOG">
@@ -27,7 +27,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;800&family=DotGothic16&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;800&family=DotGothic16&display=swap">
 <style>
 :root{
   --bg:#F3F3F1;--surf:#FFFFFF;--sunk:#E9E9E6;--ink:#151515;--sub:#66665F;--mute:#8A8A84;--gold:#B08A33;
@@ -691,6 +691,11 @@ body.multi #flow .pp.dia{cursor:pointer;-webkit-user-select:none;user-select:non
 #flow.ims .th-msg .bub-line{position:relative}
 #flow.ims .th-msg.grp-end .bub{background:transparent;position:relative;z-index:1}
 #flow.ims .ims-shape{color:var(--c-bub);z-index:0}
+/* 문단 속 대사: 문단은 지문 색, 따옴표로 감싼 부분만 대사 색 */
+.pp.dia.mix{color:var(--c-narr)}
+.pp .dq-in{color:var(--c-dia)}
+#flow.narr-it .pp.dia.mix .tx{font-style:italic}
+#flow.narr-it .pp .dq-in{font-style:normal}
 
 </style>
 </head>
@@ -880,6 +885,35 @@ function readImage(file, max = 1600, type = 'image/jpeg', q = 0.86) {
 }
 function imgLum(src) { return new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += lum(rgb2hex(d[i], d[i + 1], d[i + 2])); res(s / 256); }; im.onerror = () => res(null); im.src = src; }); }
 function loadImgEl(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+/* Safari: SVG를 그림(data:image/svg+xml)으로 그릴 때 안에 든 <image>(사진)가 빈칸으로 나올 수 있다.
+   그래서 저장할 때는 SVG에서 사진을 빼고 그린 뒤, 사진만 캔버스에 직접 그린다.
+   svgPhotos(root, toXY): root 안 <image>를 찾아 자리 · 자르기 모양을 돌려주고 root에서 지운다.
+   toXY(el) → (x, y) => [X, Y] : el의 좌표를 그릴 캔버스 좌표로 */
+function svgPhotos(root, toXY) {
+  const out = [], byId = id => root.querySelector(`[id="${id}"]`) || (root.ownerDocument && root.ownerDocument.getElementById(id));
+  for (const el of [...root.querySelectorAll('image')]) {
+    const src = el.getAttribute('href') || el.getAttribute('xlink:href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href'); if (!src) { el.remove(); continue; }
+    const n = k => parseFloat(el.getAttribute(k)) || 0, f = toXY(el), [x0, y0] = f(n('x'), n('y')), [x1, y1] = f(n('x') + n('width'), n('y') + n('height'));
+    let clip = null;
+    for (let a = el; a && a.getAttribute; a = a.parentNode) { const cp = a.getAttribute('clip-path'); if (!cp) continue;
+      const m = cp.match(/#([^)'"]+)/), c = m && byId(m[1]); const sh = c && c.firstElementChild; if (!sh) break; const g = toXY(a), q = k => parseFloat(sh.getAttribute(k)) || 0;
+      if (sh.tagName.toLowerCase() === 'circle') { const [cx, cy] = g(q('cx'), q('cy')), [ex] = g(q('cx') + q('r'), q('cy')); clip = { circle: true, cx, cy, r: Math.abs(ex - cx) }; }
+      else { const [a0, b0] = g(q('x'), q('y')), [a1, b1] = g(q('x') + q('width'), q('y') + q('height')); clip = { x: a0, y: b0, w: a1 - a0, h: b1 - b0, rx: Math.abs(g(q('x') + q('rx'), q('y'))[0] - a0) }; }
+      break; }
+    out.push({ src, x: x0, y: y0, w: x1 - x0, h: y1 - y0, par: (el.getAttribute('preserveAspectRatio') || '').trim(), clip });
+    el.remove();
+  }
+  return out;
+}
+async function drawPhotos(cx, list) {
+  for (const p of list) { let im; try { im = await loadImgEl(p.src); } catch (_) { continue; } const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height; if (!iw || !ih || !p.w || !p.h) continue;
+    cx.save();
+    if (p.clip) { cx.beginPath(); if (p.clip.circle) cx.arc(p.clip.cx, p.clip.cy, p.clip.r, 0, Math.PI * 2); else { const { x, y, w, h } = p.clip, r = Math.min(p.clip.rx || 0, w / 2, h / 2); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); } cx.clip(); }
+    if (p.par === 'none') cx.drawImage(im, p.x, p.y, p.w, p.h);
+    else { const sl = /slice/.test(p.par) || !p.par, s = sl ? Math.max(p.w / iw, p.h / ih) : Math.min(p.w / iw, p.h / ih), dw = iw * s, dh = ih * s;
+      cx.beginPath(); cx.rect(p.x, p.y, p.w, p.h); cx.clip(); cx.drawImage(im, p.x + (p.w - dw) / 2, p.y + (p.h - dh) / 2, dw, dh); }
+    cx.restore(); }
+}
 /* 크게 줄일 때 계단식으로 반씩 줄여 깨짐(계단 현상)을 막는다 */
 async function cropImage(src, crop = {}, out = 384) {
   const im = typeof src === 'string' ? await loadImgEl(src) : src;
@@ -951,7 +985,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-37';
+const APP_VER = 'p2d-41';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -959,7 +993,7 @@ const STORE = 'moon-excerpt-v2', STORE_IMG = 'moon-excerpt-v2-img';
 const DEFAULT = {
   v: 4,
   src: '',
-  opts: { defaultKind: 'narr', emdash: true, brTrans: true, md: true },
+  opts: { defaultKind: 'narr', emdash: true, brTrans: true, md: true, splitMix: false },
   style: { font: 'noto-sans', size: 9, lh: 1.75, ls: 0, gap: 10, pad: 36, align: 'left', valign: 'center', brk: 'keep-all' },
   colors: { dia: null, narr: null, trans: null, hl: '#FFD65A', hlA: 0.55, qbar: '#B08A33', fmt: '#B3202A' },
   fx: { shadow: { on: false, a: 0.35, blur: 4, angle: 135, dist: 1.5, color: '#000000' }, outline: { on: false, w: 1, color: '#FFFFFF' } },
@@ -974,7 +1008,7 @@ const DEFAULT = {
   pageDeco: {}, stkV: 2,
   pages: { mode: 'manual', sep: false, num: { on: true, style: 'frac', pos: 'bc' } },
   noteStyle: { font: 'same', size: 9, color: null, bgOn: false, bg: '#FFFFFF', arrow: true },
-  fmt: { spoil: 'block', qtext: null, dq: 'keep', narrIt: false },
+  fmt: { spoil: 'block', qtext: null, dq: 'keep', narrIt: false, mixDia: true },
   sms: { on: true, style: 'bubble', side: 'R', bg: '#E9E9EB', fg: '#151515', accent: '#5B8DEF', brackets: false, head: true, maxw: 78 },
   hr: { map: { star: 'stars', dash: 'short' }, color: null, weight: 1, gap: 14, sym: 'diamond', symText: '♥', text: '시간이 흐르고' },
   bubble: { showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24, ims: false, dqHide: true },
@@ -1122,7 +1156,8 @@ function parse(src) {
     if (/^(\*\s*){3,}$/.test(t)) { out.push({ kind: 'hr', mark: 'star', text: '***' }); continue; }   // *** 구분선
     if (/^(-\s*){3,}$/.test(t)) { out.push({ kind: 'hr', mark: 'dash', text: '---' }); continue; }    // --- 구분선
     if (t[0] === '@') t = t.slice(1).trim();
-    if (t[0] === '=') {
+    /* = 로 시작하면 번역 줄. 단 ==형광펜== 으로 시작하는 줄은 본문 */
+    if (t[0] === '=' && !(S.opts.md && /^==(?!=)\S.*?==/.test(t))) {
       const tr = t.slice(1).trim(), last = out[out.length - 1];
       if (last && last.kind !== 'break' && last.kind !== 'hr' && tr) last.trans = last.trans ? last.trans + '\n' + tr : tr;
       continue;
@@ -1165,7 +1200,30 @@ function parse(src) {
     if (p.kind !== 'hr') mdApply(p);
     const base = p.kind + '|' + (p.raw || p.text) + (p.size ? '|' + p.size : ''); seen[base] = (seen[base] || 0) + 1; p.key = base + '#' + seen[base];
   }
-  return out;
+  /* 대사 뒤에 지문이 이어지는 문단: 표시할 때만 대사 · 지문 둘로 나눌 수 있다 (입력 글은 그대로).
+     나누는 때: 대사 뒤 지문 나누기(옵션) · 그 문단만 '대사 부분만 말풍선'을 고른 경우 */
+  const res = [];
+  for (const p of out) {
+    const cut = p.kind === 'dia' && !p.size ? mixSplit(p.raw || '') : -1;
+    if (cut > 0) p.mix = true;
+    if (cut > 0 && (S.opts.splitMix || (S.meta[p.key] && S.meta[p.key].split))) {
+      const raw = p.raw, a = raw.slice(0, cut).trim(), b = raw.slice(cut).trim();
+      const d = { kind: 'dia', text: a, raw, key: p.key, part: 'dia' }, n = { kind: 'narr', text: b, raw: b, key: p.key + '~n', part: 'narr' };
+      if (p.trans) n.trans = p.trans; if (p.quote) d.quote = n.quote = true; if (p.center) d.center = n.center = true;
+      mdApply(d); mdApply(n); res.push(d, n);
+    } else res.push(p);
+  }
+  return res;
+}
+/* 따옴표로 시작한 줄에서 첫 대사가 끝나는 자리 (뒤에 지문이 이어질 때만, 아니면 -1) */
+const MIX_CLOSE = { '"': '"', '“': '”', '”': '”', '「': '」', '『': '』' };
+function mixSplit(t) {
+  const m = t.match(/^((?:\*\*|__|~~|\s)*)(["“”「『])/); if (!m) return -1;
+  const o = m[2], c = MIX_CLOSE[o]; let i = t.indexOf(c, m[0].length); if (i < 0 && o === '“') i = t.indexOf('"', m[0].length); if (i < 0) return -1;
+  let j = i + 1; const tail = t.slice(j).match(/^(?:\*\*|__|~~)+/); if (tail) j += tail[0].length;
+  const rest = t.slice(j).trim(); if (!rest) return -1;
+  if (/^(?:\*\*|__|~~)*["“”「『]/.test(rest) && mixSplit(rest) < 0) return -1;   // 뒤도 전부 대사면 섞인 문단이 아님
+  return j;
 }
 function pruneMeta(paras) { const keys = new Set(paras.map(p => p.key)); for (const k in S.meta) if (!keys.has(k)) delete S.meta[k]; }
 /* 저장된 서식 html이 지금 글과 같은 글자인지 */
@@ -1225,6 +1283,27 @@ function field(ctx, fn, step = 4, maxr = 1.7, minr = 0.35, off = 0) {
   }
 }
 /* 썸네일 좌표 → 판: cover 배율 + 가운데 맞춤 */
+/* 흐리게 그리기: ctx.filter(blur)는 Safari에서 꺼져 있어 직접 흐린다.
+   따로 그린 뒤 작게 줄여 상자 흐림 3번(가우스 비슷) → 다시 키워 붙인다. sigma는 지금 좌표계(그림) 기준이라 화면 · 저장 배율이 달라도 같은 모양 */
+function blurDraw(ctx, sigma, fn) {
+  const W = ctx.canvas.width, H = ctx.canvas.height, T = ctx.getTransform(), sd = sigma * Math.hypot(T.a, T.b);
+  const f = Math.max(1, sd / 2.5), w = Math.max(1, Math.ceil(W / f)), h = Math.max(1, Math.ceil(H / f));
+  const L = document.createElement('canvas'); L.width = w; L.height = h; const x = L.getContext('2d');
+  x.setTransform(T.a / f, T.b / f, T.c / f, T.d / f, T.e / f, T.f / f); fn(x);
+  boxBlur3(x, w, h, Math.max(1, Math.round(sd / f)));
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(L, 0, 0, w * f, h * f); ctx.restore();
+  L.width = L.height = 0;
+}
+function boxBlur3(x, w, h, r) {
+  const img = x.getImageData(0, 0, w, h), d = img.data, a = new Float32Array(d.length), t = new Float32Array(d.length), n = 2 * r + 1;
+  for (let i = 0; i < d.length; i += 4) { const al = d[i + 3] / 255; a[i] = d[i] * al; a[i + 1] = d[i + 1] * al; a[i + 2] = d[i + 2] * al; a[i + 3] = d[i + 3]; }   // 투명한 곳이 검게 번지지 않게 미리 곱해 흐림
+  const pass = (src, dst, hz) => { const len = hz ? w : h, lines = hz ? h : w;
+    for (let l = 0; l < lines; l++) for (let c = 0; c < 4; c++) { const at = i => ((hz ? l * w + Math.min(len - 1, Math.max(0, i)) : Math.min(len - 1, Math.max(0, i)) * w + l) * 4) + c;
+      let acc = 0; for (let i = -r; i <= r; i++) acc += src[at(i)];
+      for (let i = 0; i < len; i++) { dst[at(i)] = acc / n; acc += src[at(i + r + 1)] - src[at(i - r)]; } } };
+  for (let k = 0; k < 3; k++) { pass(a, t, true); pass(t, a, false); }
+  for (let i = 0; i < d.length; i += 4) { const al = a[i + 3] / 255; d[i + 3] = a[i + 3]; if (al > 0) { d[i] = a[i] / al; d[i + 1] = a[i + 1] / al; d[i + 2] = a[i + 2] / al; } } x.putImageData(img, 0, 0);
+}
 function inThumb(ctx, w, h, P, fn) {
   const s = Math.max(w / TW, h / TH) * ((P && P.zoom) || 1);
   ctx.save(); ctx.translate((w - TW * s) / 2, (h - TH * s) / 2); ctx.scale(s, s); fn(s); ctx.restore();
@@ -1313,8 +1392,8 @@ def({ id: 'stardust', cat: 'picture', name: '별가루', colors: { c: '#151515' 
       if (big) { ctx.fillStyle = rgba(C.c, 0.55); [[0, 0], [-4, 0], [4, 0], [0, -4], [0, 4]].forEach(([ox, oy]) => ctx.fillRect(x + ox * 0.5, y + oy * 0.5, 1.6, 1.6)); }
       else { const s = rnd() < 0.5 ? 1.1 : 1.5; ctx.fillStyle = rgba(C.c, 0.3 + rnd() * 0.3); ctx.fillRect(x, y, s, s); } } }); } });
 def({ id: 'blurstars', cat: 'picture', name: '별 · 흐림', colors: { c: '#AFC0DA' }, params: { blur: 5 },
-  draw(ctx, w, h, C, P) { inThumb(ctx, w, h, P, s => { ctx.filter = `blur(${(P.blur || 5) * s}px)`; ctx.fillStyle = C.c; ctx.strokeStyle = C.c; ctx.lineJoin = 'round';
-    [[120, 40, 26], [30, 110, 16], [140, 170, 34], [40, 200, 22], [90, 90, 6], [20, 40, 5], [150, 95, 7]].forEach(([x, y, R]) => { polyPath(ctx, starpoly(x, y, R, R * 0.48)); ctx.lineWidth = R * 0.25; ctx.fill(); ctx.stroke(); }); ctx.filter = 'none'; }); } });
+  draw(ctx, w, h, C, P) { inThumb(ctx, w, h, P, () => blurDraw(ctx, (P.blur || 5) * .4, x => { x.fillStyle = C.c; x.strokeStyle = C.c; x.lineJoin = 'round';
+    [[120, 40, 26], [30, 110, 16], [140, 170, 34], [40, 200, 22], [90, 90, 6], [20, 40, 5], [150, 95, 7]].forEach(([px, py, R]) => { polyPath(x, starpoly(px, py, R, R * 0.48)); x.lineWidth = R * 0.25; x.fill(); x.stroke(); }); })); } });
 function stardots(ctx, C, shape) {
   const rr = mulberry(7), P = 2.3, s = 1.0;
   const stars = [[54, 78, 42, -96, 0], [116, 148, 52, -80, 0], [126, 60, 24, -92, 0], [56, 168, 28, -88, 0.5]];
@@ -1336,9 +1415,9 @@ def({ id: 'stardots', cat: 'picture', name: '별 · 점선 도트', colors: { c:
 def({ id: 'heartdots', cat: 'picture', name: '하트 · 점선 도트', colors: { c: '#1A1A1A' }, draw(ctx, w, h, C, P) { inThumb(ctx, w, h, P, () => stardots(ctx, C, 'heart')); } });
 
 /* ── 크리스마스 ── */
-def({ id: 'tartan', base: 'red', cat: 'xmas', name: '체크 · 빈티지 타탄', colors: { red: '#962826', green: '#2C4632', cream: '#E0D2B2' },
-  draw(ctx, w, h, C) {
-    const cw = ctx.canvas.width, ch = ctx.canvas.height, u = cw / TW;   // 캔버스 픽셀 / 썸네일 px
+def({ id: 'tartan', base: 'red', cat: 'xmas', zoomable: true, name: '체크 · 빈티지 타탄', colors: { red: '#962826', green: '#2C4632', cream: '#E0D2B2' },
+  draw(ctx, w, h, C, P) {
+    const cw = ctx.canvas.width, ch = ctx.canvas.height, u = cw / TW * ((P && P.zoom) || 1);   // 캔버스 픽셀 / 썸네일 px
     const img = ctx.createImageData(cw, ch), d = img.data, rr = mulberry(11);
     const R = rgbArr(C.red), G = rgbArr(C.green), Cr = rgbArr(C.cream), rep = 98;
     const cls = v => (((v % rep) + rep) % rep) < 35 ? G : R;
@@ -1362,21 +1441,21 @@ def({ id: 'tartan', base: 'red', cat: 'xmas', name: '체크 · 빈티지 타탄'
     }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.putImageData(img, 0, 0); ctx.restore();
   } });
-def({ id: 'knitred', base: 'bg', cat: 'xmas', name: '니트 도트 · 별 · 마름모', colors: { c: '#B3202A', bg: '#F4EADB' },
-  draw(ctx, w, h, C) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
-    const cols = 65, P = w / cols, rows = Math.ceil(h / P) + 1, cells = [];
-    const band = y0 => { let o = hline(y0, cols).concat(teeth(y0 + 1, cols, true, 2)); [0, 16, 32, 48, 64].forEach((cx, i) => { o = o.concat(i % 2 === 0 ? at(DIAMOND, cx - 6, y0 + 5) : at(STAR8, cx - 7, y0 + 4)); }); return o.concat(teeth(y0 + 21, cols, false, 2), hline(y0 + 23, cols)); };
+def({ id: 'knitred', base: 'bg', cat: 'xmas', zoomable: true, name: '니트 도트 · 별 · 마름모', colors: { c: '#B3202A', bg: '#F4EADB' },
+  draw(ctx, w, h, C, Pm) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
+    const cols = Math.ceil(65 / ((Pm && Pm.zoom) || 1)), P = w / (65 / ((Pm && Pm.zoom) || 1)), rows = Math.ceil(h / P) + 1, cells = [];
+    const band = y0 => { let o = hline(y0, cols).concat(teeth(y0 + 1, cols, true, 2)); Array.from({ length: Math.ceil((cols + 1) / 16) }, (_, i) => i * 16).forEach((cx, i) => { o = o.concat(i % 2 === 0 ? at(DIAMOND, cx - 6, y0 + 5) : at(STAR8, cx - 7, y0 + 4)); }); return o.concat(teeth(y0 + 21, cols, false, 2), hline(y0 + 23, cols)); };
     for (let y0 = 1; y0 < rows; y0 += 32) { cells.push(...band(y0), ...dchain(y0 + 25, cols)); }
     knit(ctx, cells, P, P * 0.346, C.c, cols, rows); } });
-def({ id: 'knitblue', base: 'bg', cat: 'xmas', name: '니트 도트 · 눈송이', colors: { c: '#FFFFFF', bg: '#2F4F9A' },
-  draw(ctx, w, h, C) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
-    const cols = 70, P = w / cols, rows = Math.ceil(h / P) + 1, cells = [];
+def({ id: 'knitblue', base: 'bg', cat: 'xmas', zoomable: true, name: '니트 도트 · 눈송이', colors: { c: '#FFFFFF', bg: '#2F4F9A' },
+  draw(ctx, w, h, C, Pm) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
+    const cols = Math.ceil(70 / ((Pm && Pm.zoom) || 1)), P = w / (70 / ((Pm && Pm.zoom) || 1)), rows = Math.ceil(h / P) + 1, cells = [];
     for (let b = 0; b < rows; b += 93) {
-      const A = (cs, x, y) => cells.push(...at(cs, x, y + b));
-      A(FLAKE_L, 2, 2); A(FLAKE_L, 51, 2); A(FLAKE_M, 28, 12); A(FLAKE_S, 12, 24); A(FLAKE_S, 49, 24);
+      const A = (cs, x, y) => cells.push(...at(cs, x, y + b)), F = (cs, x, y) => { for (let bx = 0; bx < cols; bx += 70) A(cs, x + bx, y); };
+      F(FLAKE_L, 2, 2); F(FLAKE_L, 51, 2); F(FLAKE_M, 28, 12); F(FLAKE_S, 12, 24); F(FLAKE_S, 49, 24);
       [hline(36, cols), teeth(37, cols, true, 2), hline(40, cols, 2), teeth(41, cols, false, 2), hline(44, cols)].forEach(s => A(s, 0, 0));
       for (let y = 49; y < 74; y += 4) for (let x = 2 + (Math.floor((y - 49) / 4) % 2) * 3; x < cols; x += 6) cells.push([x, y + b]);
-      A(FLAKE_S, 30, 52); A(FLAKE_S, 8, 62); A(FLAKE_S, 53, 62); A(hline(77, cols), 0, 0); A(hline(79, cols, 2), 0, 0);
+      F(FLAKE_S, 30, 52); F(FLAKE_S, 8, 62); F(FLAKE_S, 53, 62); A(hline(77, cols), 0, 0); A(hline(79, cols, 2), 0, 0);
       for (let x0 = 0; x0 < cols; x0 += 12) A(TREE_BM, x0, 81);
     }
     knit(ctx, cells, P, P * 0.34, C.c, cols, rows); } });
@@ -1400,18 +1479,17 @@ def({ id: 'snowfall', base: 'bg', cat: 'xmas', name: '눈 내리는 픽셀 눈�
 const SNOW_IMG = { base: null, man: null, p: null };
 function snowImgLoad() { if (!SNOW_IMG.p) SNOW_IMG.p = Promise.all([['base', 'bg/snow-base.png'], ['man', 'bg/snowman.png']].map(([k, u]) => loadImgEl(u).then(im => { SNOW_IMG[k] = im; }).catch(() => {})))
   .then(() => { if (typeof scheduleBg === 'function') scheduleBg(); if (typeof SHEET !== 'undefined' && SHEET.cur === 'bg') reopen(); }); return SNOW_IMG.p; }
-def({ id: 'snowimg', cat: 'xmas', name: '눈 그림', colors: {}, params: { man: true }, ready: snowImgLoad,
+def({ id: 'snowimg', cat: 'xmas', zoomable: true, zoomMin: 1, name: '눈 그림', colors: {}, params: { man: true }, ready: snowImgLoad,
   draw(ctx, w, h, C, P) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h); const im = SNOW_IMG.base; if (!im) { snowImgLoad(); return; }
-    const k = Math.max(w / im.naturalWidth, h / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k, ox = (w - dw) / 2, oy = h - dh;
+    const k = Math.max(w / im.naturalWidth, h / im.naturalHeight) * Math.max(1, P.zoom || 1), dw = im.naturalWidth * k, dh = im.naturalHeight * k, ox = (w - dw) / 2, oy = h - dh;
     ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, ox, oy, dw, dh);
     if (P.man !== false && SNOW_IMG.man) ctx.drawImage(SNOW_IMG.man, ox + 805 * k, oy + 1236 * k, 200 * k, 176 * k); } });
 def({ id: 'blurflake', base: 'bg', cat: 'xmas', name: '흐린 눈송이', colors: { c: '#A9CDF0', bg: '#FBF8F2' },
-  draw(ctx, w, h, C, P) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h); inThumb(ctx, w, h, P, s => {
-    ctx.filter = `blur(${7 * s}px)`; ctx.globalAlpha = 0.85; ctx.strokeStyle = C.c; ctx.fillStyle = C.c; ctx.lineCap = 'round';
-    const cx = 83, cy = 112; dot(ctx, cx, cy, 24, C.c);
-    for (let k = 0; k < 6; k++) { const a = (k * 60 - 90) * Math.PI / 180; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 66 * Math.cos(a), cy + 66 * Math.sin(a)); ctx.stroke();
-      for (const [t, L] of [[0.55, 20], [0.8, 13]]) { const px = cx + 66 * t * Math.cos(a), py = cy + 66 * t * Math.sin(a); for (const sg of [-1, 1]) { const b = a + sg * Math.PI / 4; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + L * Math.cos(b), py + L * Math.sin(b)); ctx.stroke(); } } }
-    ctx.filter = 'none'; ctx.globalAlpha = 1; }); } });
+  draw(ctx, w, h, C, P) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h); inThumb(ctx, w, h, P, () => blurDraw(ctx, 2.8, x => {
+    x.globalAlpha = 0.85; x.strokeStyle = C.c; x.fillStyle = C.c; x.lineCap = 'round';
+    const cx = 83, cy = 112; dot(x, cx, cy, 24, C.c);
+    for (let k = 0; k < 6; k++) { const a = (k * 60 - 90) * Math.PI / 180; x.lineWidth = 16; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + 66 * Math.cos(a), cy + 66 * Math.sin(a)); x.stroke();
+      for (const [t, L] of [[0.55, 20], [0.8, 13]]) { const px = cx + 66 * t * Math.cos(a), py = cy + 66 * t * Math.sin(a); for (const sg of [-1, 1]) { const b = a + sg * Math.PI / 4; x.lineWidth = 11; x.beginPath(); x.moveTo(px, py); x.lineTo(px + L * Math.cos(b), py + L * Math.sin(b)); x.stroke(); } } } })); } });
 
 /* ── 노이즈 (패턴 · 겹치기 공용) ── */
 let _noiseTile = null;
@@ -1754,9 +1832,14 @@ async function drawStickers(cx, layer, SC) {
     cx.save(); cx.translate(st.x * SC, st.y * SC); cx.rotate((st.r || 0) * Math.PI / 180);
     const sh = st.t === 'bubble' ? 0 : (m.sh || 0);
     if (sh) { cx.shadowColor = sh === 2 ? 'rgba(0,0,0,.22)' : 'rgba(0,0,0,.13)'; cx.shadowBlur = (sh === 2 ? 10 : 12) * SC; cx.shadowOffsetY = (sh === 2 ? 6 : 5) * SC; }
+    let pics = [];
     if (m.body) { try {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${f1(m.vw)} ${f1(m.vh)}" width="${Math.max(1, Math.round(w))}" height="${Math.max(1, Math.round(hh))}" preserveAspectRatio="none">${m.body}</svg>`;
+      const wrap = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${f1(m.vw)} ${f1(m.vh)}" width="${Math.max(1, Math.round(w))}" height="${Math.max(1, Math.round(hh))}" preserveAspectRatio="none">${m.body}</svg>`;
+      let svg = wrap;
+      if (m.body.includes('<image')) { const doc = new DOMParser().parseFromString(wrap, 'image/svg+xml'); pics = svgPhotos(doc.documentElement, () => (x, y) => [x, y]); svg = new XMLSerializer().serializeToString(doc.documentElement); }
       const im = await loadImgEl('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)); cx.drawImage(im, -w / 2, -hh / 2, w, hh); } catch (e) { console.warn('sticker', e); } }
+    cx.shadowColor = 'transparent'; cx.shadowBlur = 0; cx.shadowOffsetY = 0;
+    if (pics.length) { cx.save(); cx.translate(-w / 2, -hh / 2); cx.scale(w / m.vw, hh / m.vh); await drawPhotos(cx, pics); cx.restore(); }
     cx.shadowColor = 'transparent'; cx.shadowBlur = 0; cx.shadowOffsetY = 0;
     cx.translate(-w / 2, -hh / 2); cx.scale(w / m.vw, hh / m.vh);
     for (const t of m.texts) { cx.font = `${t.w || 400} ${t.s}px ${t.f}`; cx.fillStyle = t.c; cx.textAlign = t.a === 'middle' ? 'center' : t.a === 'end' ? 'right' : 'left'; cx.textBaseline = 'alphabetic';
@@ -2290,9 +2373,27 @@ function dqWrap(html, mode) {
   html = html.replace(/(&quot;|&#39;|&#x27;|&apos;|["“”'‘’])((?:<[^>]+>|\s)*)$/, (_, q, a) => sp(ent(q), DQ_CLOSE[ent(q)]) + a);
   return html;
 }
+/* 문단 안의 "대사"만 감싸기: 태그를 건너지 않게 글 조각마다 따로 감싼다. 따옴표 표시(그대로 · 굽은 · 숨김)도 같이 */
+function dqInline(html, mode) {
+  const mark = (ch, open) => { const shown = mode === 'curly' && /["“”]/.test(ch) ? (open ? '“' : '”') : ch;
+    return !mode || mode === 'keep' ? esc(ch) : `<span class="q${mode === 'hide' ? ' q-hide' : ''}" contenteditable="false" data-q="${esc(ch)}">${mode === 'hide' ? '' : shown}</span>`; };
+  let on = false, want = null, any = false;
+  const out = html.split(/(<[^>]+>)/).map(tok => {
+    if (!tok || tok[0] === '<') return tok;
+    let r = on ? '<span class="dq-in">' : '';
+    r += tok.replace(/&quot;|["“”「」『』]/g, q => { const ch = q === '&quot;' ? '"' : q;
+      if (!on && MIX_CLOSE[ch]) { on = true; any = true; want = MIX_CLOSE[ch]; return '<span class="dq-in">' + mark(ch, true); }
+      if (on && (ch === want || (want === '”' && ch === '"'))) { on = false; return mark(ch, false) + '</span>'; }
+      return q; });
+    return r + (on ? '</span>' : '');
+  }).join('');
+  return any ? out : html;
+}
 function paraBodyHtml(p, m) {
   let tx = (m && m.html != null && htmlText(m.html) === p.text) ? m.html : (p.html || esc(p.text));
-  if (p.kind === 'dia') tx = dqWrap(tx, m && m.bub && charById(m.bub.char) && S.bubble.dqHide !== false ? 'hide' : S.fmt.dq);   // 말풍선 안 따옴표는 기본 숨김
+  const bubbled = !!(m && m.bub && charById(m.bub.char)), inl = S.fmt.mixDia !== false && !bubbled && (p.kind === 'narr' || (p.kind === 'dia' && p.mix));
+  if (inl) tx = dqInline(tx, S.fmt.dq);   // 문단 속 대사만 대사 색
+  else if (p.kind === 'dia') tx = dqWrap(tx, bubbled && S.bubble.dqHide !== false ? 'hide' : S.fmt.dq);   // 말풍선 안 따옴표는 기본 숨김
   const ps = paraStyle(p, m);
   let out = `<span class="tx${ps.size ? ' sz-' + ps.size : ''}">${tx}</span>`;
   if (p.trans) {
@@ -2318,7 +2419,7 @@ function pageHtml(list, pi, pc, measure) {
     const m = S.meta[p.key], bub = p.kind === 'dia' && m && m.bub && charById(m.bub.char) ? m.bub : null;
     if (p.kind === 'sms') { prevChar = null; prevTh = null; html += smsBlock(p, m); return; }
     if (p.kind === 'hr') { prevChar = null; prevTL = null; html += hrBlock(p, m); return; }
-    if (!bub) { prevChar = null; prevTh = null; const ps = paraStyle(p, m); html += `<div class="pp ${p.kind}${ps.quote ? ' mdq' : ''}${ps.center ? ' mdc' : ''}" data-k="${esc(p.key)}"><span class="pick" contenteditable="false"></span>${paraBodyHtml(p, m)}</div>`; return; }
+    if (!bub) { prevChar = null; prevTh = null; const ps = paraStyle(p, m); html += `<div class="pp ${p.kind}${p.mix && S.fmt.mixDia !== false ? ' mix' : ''}${ps.quote ? ' mdq' : ''}${ps.center ? ' mdc' : ''}" data-k="${esc(p.key)}"><span class="pick" contenteditable="false"></span>${paraBodyHtml(p, m)}</div>`; return; }
     const th = bub.theme || B.theme;   // 말풍선마다 모양을 따로 고를 수 있다
     const c = charById(bub.char), cont = B.contHide && prevChar === c.id && prevTh === th; prevChar = c.id; prevTh = th;
     const side = c.side === 'R' ? 'R' : 'L';
@@ -2640,7 +2741,11 @@ function fmtColorRow() {
 function selRange() { const s = getSelection(); if (!s || !s.rangeCount || s.isCollapsed) return null; const r = s.getRangeAt(0); return flowEl().contains(r.commonAncestorContainer) ? r : null; }
 function parasInRange(r) { return $$('.pp, .ttl, .sub', flowEl()).filter(el => r.intersectsNode(el)); }
 function applyFmt(kind) {
-  const r = selRange(); if (!r) return;
+  let r = selRange();
+  /* iOS: 서식 버튼을 누르는 사이 선택이 풀리면 방금 저장해 둔 선택을 되살린다 */
+  if (!r && LAST_RANGE && Date.now() - LAST_RANGE_T < 8000 && flowEl().contains(LAST_RANGE.commonAncestorContainer) && !LAST_RANGE.collapsed) {
+    try { const s = getSelection(); s.removeAllRanges(); s.addRange(LAST_RANGE.cloneRange()); } catch (_) {} r = selRange(); }
+  if (!r) return;
   checkpoint();
   document.execCommand('styleWithCSS', false, true);
   if (kind === 'bold') document.execCommand('bold');
@@ -2681,6 +2786,7 @@ function syncSelectionParas(r) {
 function cleanHtml(el) {
   const c = el.cloneNode(true);
   $$('.q[data-q]', c).forEach(x => x.replaceWith(document.createTextNode(x.dataset.q)));
+  $$('.dq-in', c).forEach(unwrap);   // 문단 속 대사 표시는 그릴 때마다 다시 붙인다
   $$('[contenteditable], .pick, .dash', c).forEach(x => x.remove());
   $$('span', c).forEach(sp => { if (!sp.attributes.length) unwrap(sp); });
   return c.innerHTML;
@@ -2717,7 +2823,7 @@ function showTalk(k, sub) {
   } else {
     if (p && p.kind === 'dia') {
       if (!has) bar.append(h('button', { class: 'pri', onclick: () => makeBubble(k) }, 'talk 말풍선'));
-      else bar.append(h('button', { class: 'pri', onclick: () => openSheet('bubble') }, '말풍선 편집'), h('button', { onclick: () => { checkpoint(); delete S.meta[k].bub; persist(); renderBoard(); showTalk(k); } }, '풀기'));
+      else bar.append(h('button', { class: 'pri', onclick: () => openSheet('bubble') }, '말풍선 편집'), h('button', { onclick: () => { checkpoint(); delete S.meta[k].bub; delete S.meta[k].split; persist(); renderAll(); showTalk(k); } }, '풀기'));
       bar.append(h('button', { onclick: () => startMulti(k) }, '여러 개'), h('span', { class: 'sep' }));
     }
     bar.append(h('button', { onclick: () => showTalk(k, 'size') }, '크기' + (ps.size ? ' ·' : '')));
@@ -2726,7 +2832,15 @@ function showTalk(k, sub) {
   bar.hidden = false; $('#fmtBar').hidden = true;
 }
 function hideTalk() { TAP = null; $('#talkBar').hidden = true; $$('.pp.tapsel', flowEl()).forEach(e => e.classList.remove('tapsel')); }
-function makeBubble(k) {
+/* 대사 뒤에 지문이 이어지는 문단에 말풍선을 넣을 때: 대사 부분만 말풍선으로 할지 묻는다 */
+function askMixSplit(keys, go) {
+  const mix = keys.filter(k => { const p = PARAS.find(x => x.key === k); return p && p.mix && !p.part && !S.opts.splitMix && !(S.meta[k] && S.meta[k].split); });
+  if (!mix.length) return go();
+  showDialog('대사 부분만 말풍선으로 할까요?', mix.length > 1 ? `고른 것 중 ${mix.length}개는 대사 뒤에 지문이 이어져요. 예를 누르면 대사만 말풍선이 되고 뒤의 글은 지문으로 나뉘어 보여요. 입력한 글은 바뀌지 않아요.` : '이 문단은 대사 뒤에 지문이 이어져요. 예를 누르면 대사만 말풍선이 되고 뒤의 글은 지문으로 나뉘어 보여요. 입력한 글은 바뀌지 않아요.',
+    [['아니요 · 문단 전체를 말풍선으로', go], ['예 · 대사만 말풍선', () => { mix.forEach(k => { (S.meta[k] = S.meta[k] || {}).split = true; }); go(); }, true]]);
+}
+function makeBubble(k) { askMixSplit([k], () => makeBubble0(k)); }
+function makeBubble0(k) {
   checkpoint(); ensureChars();
   const prev = lastBubbleCharBefore(k);
   const ch = prev ? (S.chars.find(c => c.id !== prev) || charById(prev)) : charById(S.ui.lastChar) || S.chars[0];
@@ -2754,7 +2868,7 @@ function renderMulti() {
   const all = dias.length && dias.every(p => MULTI.has(p.key));
   P.append(h('div', { class: 'mp-row' }, h('span', { class: 'count' }, `대사 ${MULTI.size}개 골랐어요`),
     h('button', { class: 'btn-sm', onclick: () => { dias.forEach(p => all ? MULTI.delete(p.key) : MULTI.add(p.key)); renderBoard(); renderMulti(); } }, all ? '모두 해제' : '모두 선택'),
-    h('button', { class: 'btn-sm pri', onclick: () => MULTI && MULTI.size ? apply(MULTI_MODE) : endMulti() }, '완료')));
+    h('button', { class: 'btn-sm pri', onclick: () => !(MULTI && MULTI.size) ? endMulti() : MULTI_MODE === 'off' ? apply('off') : askMixSplit([...MULTI], () => apply(MULTI_MODE)) }, '완료')));
   const row = h('div', { class: 'char-row' });
   S.chars.forEach(c => row.append(h('button', { class: 'char-chip' + (c.id === MULTI_CHAR ? ' on' : ''), onclick: () => { MULTI_CHAR = c.id; renderMulti(); }, html: faceHtml(c, 40) + `<span>${esc(c.name)}</span>` })));
   P.append(row);
@@ -2764,7 +2878,7 @@ function renderMulti() {
     checkpoint(); const sel = PARAS.filter(p => p.kind === 'dia' && MULTI.has(p.key));
     const A = charById(MULTI_CHAR), Bc = S.chars.find(c => c.id !== A.id && c.side !== A.side) || S.chars.find(c => c.id !== A.id) || A;
     sel.forEach((p, i) => { const m = S.meta[p.key] || (S.meta[p.key] = {});
-      if (mode === 'off') { delete m.bub; return; }
+      if (mode === 'off') { delete m.bub; delete m.split; return; }
       const cid = mode === 'alt' && i % 2 ? Bc.id : A.id; m.bub = Object.assign({ time: '', read: 0 }, m.bub || {}, { char: cid });
       if (MULTI_TH === 'all') delete m.bub.theme; else if (MULTI_TH !== 'keep') m.bub.theme = MULTI_TH; });
     S.ui.lastChar = A.id; persist(); endMulti(); renderBoard(); toast(!sel.length ? '고른 대사를 찾지 못했어요 · 글을 고쳤다면 다시 골라 주세요' : mode === 'off' ? `말풍선 ${sel.length}개를 풀었어요` : `${A.name} 말풍선 ${sel.length}개로 바꿨어요`);
@@ -3028,7 +3142,7 @@ function designOptions(B, d) {
   if (d.id === 'grid' || d.id === 'check') B.append(row('간격', slider(pp('gap'), 10, 44, 1, px)));
   if (d.id === 'halftone') B.append(row('방향', seg(pp('dir'), [['down', '위 → 아래'], ['up', '아래 → 위']])), row('점 크기', slider(pp('size'), 0.4, 2, 0.05, v => Math.round(v * 100) + '%')), row('간격', slider(pp('gap'), 8, 36, 1, px)));
   if (d.id === 'paper') B.append(row('강도', slider(pp('amt'), 0.05, 1, 0.05, pct)));
-  if (/inThumb\(ctx, w, h, P/.test(d.draw.toString())) { if (getPath(S, pp('zoom')) == null) setPath(S, pp('zoom'), 1); B.append(row('그림 크기', slider(pp('zoom'), 0.4, 2.5, 0.05, v => Math.round(v * 100) + '%'))); }
+  if (d.zoomable || /inThumb\(ctx, w, h, P/.test(d.draw.toString())) { if (getPath(S, pp('zoom')) == null) setPath(S, pp('zoom'), 1); B.append(row('그림 크기', slider(pp('zoom'), d.zoomMin || 0.4, 2.5, 0.05, v => Math.round(v * 100) + '%'))); }
   if (d.id === 'blurstars') B.append(row('흐림', slider(pp('blur'), 0, 10, 0.5, v => v)));
   if (d.id === 'snowimg') B.append(row('눈사람', tog(pp('man'), { after: () => { scheduleBg(); reopen(); } })));
   if (d.cat === 'pattern' && d.id !== 'paper') {
@@ -3146,6 +3260,7 @@ function fontField(path, allowSame) {
 SHEETS.settings = (B) => {
   B.append(row('화면', seg('ui.theme', [['light', '라이트'], ['dark', '다크'], ['system', '기기 설정']], { after: () => { applyTheme(); renderAll(); reopen(); } })),
     row('문단 처리', seg('opts.defaultKind', [['narr', '지문'], ['dia', '대사']], { after: () => { syncGuide(); reopen(); } })),
+    row('대사 뒤 지문 나누기', tog('opts.splitMix')), h('p', { class: 'hint' }, '“대사” 뒤에 글이 이어지는 줄을 대사 · 지문 두 문단으로 나눠 보여줘요. 입력한 글은 그대로예요.'),
     h('p', { class: 'hint' }, '따옴표나 별표 없는 문장을 무엇으로 볼지 정해요.'),
     row('시작 화면', tog('ui.intro')), h('p', { class: 'hint' }, '켜면 앱을 열 때마다 시작 화면을 보여 줘요. 끄면 처음 한 번만 나와요.'),
     row('배경 움직임', tog('ui.anim', { after: () => { APPBG.dirty = true; reopen(); } })),
@@ -3446,6 +3561,7 @@ SHEETS.fmt = (B, R) => {
     row('<br>(번역)', tog('opts.brTrans')), h('p', { class: 'hint' }, '원문<br>(번역) 형식으로 붙여 넣으면 괄호를 빼고 번역으로 읽어요. *(번역)* 처럼 감싸거나 다음 줄을 <br>(번역)으로 시작해도 돼요.'),
     row('번역 앞 —', tog('opts.emdash')), h('p', { class: 'hint' }, '번역 줄 맨 앞에 줄표(—)를 붙여요.'),
     row('지문 기울이기', tog('fmt.narrIt')), h('p', { class: 'hint' }, '지문을 모두 기울여요. 지문 안의 *기울임*은 따로 바뀌지 않고, 굵게 · 형광펜 같은 다른 서식은 그대로 돼요.'),
+    row('문단 속 대사', h('span', { class: 'hint', style: { margin: 0, flex: 1 } }, '지문 속 " "만 대사 색'), tog('fmt.mixDia')),
     row('대사 따옴표', seg('fmt.dq', [['keep', '그대로'], ['curly', '굽은 “ ”'], ['hide', '안 보이게']])), h('p', { class: 'hint' }, '대사 맨 앞 · 맨 뒤 따옴표만 바꿔요. 입력한 글은 그대로예요.'),
     row('[메시지]', tog('sms.on')), h('p', { class: 'hint' }, '[ ] 로 감싼 줄은 메시지가 돼요. <[왼쪽] · [오른쪽]> 처럼 꺾쇠로 위치를 정해요.'),
     h('div', { class: 'divider' }), h('div', { class: 'sec-t' }, '가리기'),
@@ -4050,13 +4166,19 @@ async function rasterizeSvgs(scale) {
   const k = Math.max(2, scale * 2);   // 넉넉히 키워 그린 뒤 넣어 가장자리를 매끈하게
   for (const svg of [...F().querySelectorAll('svg')]) {
     const r = svg.getBoundingClientRect(), inStk = svg.closest('.stk'), w = inStk ? inStk.offsetWidth : r.width, hh = inStk ? inStk.offsetHeight : r.height; if (!w || !hh) continue;
+    /* 사진(<image>)은 화면의 svg에서 자리를 잰 뒤 빼 두고, 캔버스에 따로 그린다 (Safari는 svg 그림 속 사진을 빈칸으로 그릴 때가 있다).
+       이 svg는 곧 그림(img)으로 바뀌고, 저장이 끝나면 판을 다시 그리므로 화면의 svg에서 빼도 괜찮다 */
+    const vb = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal : { x: 0, y: 0, width: w, height: hh };
+    const kx = w * k / vb.width, ky = hh * k / vb.height, root = svg.getScreenCTM && svg.getScreenCTM();
+    const pics = svg.querySelector('image') ? svgPhotos(svg, el => { let m = null; try { m = root && el.getScreenCTM ? root.inverse().multiply(el.getScreenCTM()) : null; } catch (_) {}
+      return (x, y) => { const X = m ? m.a * x + m.c * y + m.e : x, Y = m ? m.b * x + m.d * y + m.f : y; return [(X - vb.x) * kx, (Y - vb.y) * ky]; }; }) : [];
     const cl = svg.cloneNode(true); cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     if (!cl.getAttribute('viewBox')) cl.setAttribute('viewBox', `0 0 ${w} ${hh}`);
     cl.setAttribute('width', Math.round(w * k)); cl.setAttribute('height', Math.round(hh * k)); cl.removeAttribute('style'); cl.removeAttribute('class');
     const col = getComputedStyle(svg).color, str = new XMLSerializer().serializeToString(cl).replace(/currentColor/g, col);
     try {
       const im = await loadImgEl('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str));
-      const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(hh * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(hh * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); if (pics.length) await drawPhotos(c.getContext('2d'), pics);
       const img = document.createElement('img'); img.src = c.toDataURL('image/png'); await img.decode().catch(() => {});
       if (svg.getAttribute('class')) img.className = svg.getAttribute('class');
       img.style.cssText = svg.getAttribute('style') || ''; img.style.width = w + 'px'; img.style.height = hh + 'px'; img.style.display = 'block'; img.style.maxWidth = 'none';
@@ -4916,6 +5038,8 @@ async function init() {
   document.fonts && document.fonts.ready.then(() => fitBoard());
   setTimeout(() => scheduleLibSave(), 800);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* Safari는 한동안 안 쓴 사이트 데이터를 지울 수 있어, 지우지 말아 달라고 조용히 요청 (안내 없음) */
+  try { const st = navigator.storage; if (st && st.persist) (st.persisted ? st.persisted() : Promise.resolve(false)).then(p => p || st.persist()).catch(() => {}); } catch (_) {}
 }
 init();
 
