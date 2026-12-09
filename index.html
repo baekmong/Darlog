@@ -1077,7 +1077,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-81';
+const APP_VER = 'p2d-83';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -2861,7 +2861,7 @@ function renderBoard() {
   if (typeof onBoardRendered === 'function') onBoardRendered();
   updatePager();
   fitBoard();
-  renderTpl(); applySlotInk(); fitTpl(); imsShapes(); renderCard(); applyLayoutXf(); renderStickers(); if (LY.on) drawLySel();
+  renderTpl(); applySlotInk(); fitTpl(); imsShapes(); renderCard(); fitBoard(); applyLayoutXf(); renderStickers(); if (LY.on) drawLySel();
 }
 
 function applyVars() {
@@ -2912,7 +2912,9 @@ function fitBoard() {
   wrap.style.width = W * BOARD_SCALE + 'px'; wrap.style.height = H * BOARD_SCALE + 'px';
   const ratio = RATIO[S.board.ratio], over = ratio && H > Math.round(W * ratio) + 1, sn = $('#stageNote');
   sn.innerHTML = '';
-  if (over) sn.append('글이 판 비율보다 길어서 판이 아래로 늘어났어요', ...(S.pages.mode !== 'auto' ? [' ', h('button', { class: 'link-btn', onclick: () => { set('pages.mode', 'auto'); toast('판에 맞춰 여러 장으로 나눴어요'); } }, '자동으로 나누기')] : []));
+  const st = $('#flow .stack.st-scroll'), scrolled = st && st.scrollHeight > st.clientHeight + 4;
+  if (scrolled) sn.append('글이 길어져서 위로 스크롤 되었어요', ' ', h('button', { class: 'link-btn', onclick: () => openSheet('card') }, '글 넘칠 때 설정'));
+  else if (over) sn.append('글이 판 비율보다 길어서 판이 아래로 늘어났어요', ...(S.pages.mode !== 'auto' ? [' ', h('button', { class: 'link-btn', onclick: () => { set('pages.mode', 'auto'); toast('판에 맞춰 여러 장으로 나눴어요'); } }, '자동으로 나누기')] : []));
   const key = W + 'x' + H;
   if (key !== _bgSize) { _bgSize = key; scheduleBg(); }
 }
@@ -4653,6 +4655,8 @@ async function captureBoard(h2c) {
   try { document.fonts && document.fonts.addEventListener('loadingdone', onDone); } catch (_) {}
   /* 답장 인용의 줄 수 자르기(-webkit-box)는 html2canvas가 모르고, 글자를 굳히면 높이도 바뀐다 →
      지금 보이는 높이 그대로 보통 블록 + 넘침 숨김으로 바꿔 둔다 (화면 모양은 같다) */
+  /* 주석: 저장용 복사본에서 폭이 달라져 줄이 바뀌지 않게 지금 폭으로 고정 */
+  F().querySelectorAll('.note-box').forEach(b => { b.style.width = (b.offsetWidth + 2) + 'px'; b.style.maxWidth = 'none'; b.style.whiteSpace = 'pre'; });   // 줄은 굳힌 자리에서만 바뀐다
   F().querySelectorAll('.rp-n, .rp-t, .rp-h, .rp-qt').forEach(e => { const rr = e.getBoundingClientRect(), hh = rr.height * (e.offsetWidth / (rr.width || 1)); if (!hh) return;
     e.style.display = 'block'; e.style.webkitLineClamp = 'none'; e.style.boxSizing = 'border-box'; e.style.height = hh.toFixed(3) + 'px'; e.style.maxHeight = hh.toFixed(3) + 'px'; e.style.overflow = 'hidden'; });
   await raf2();
