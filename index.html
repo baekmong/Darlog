@@ -49,7 +49,7 @@ html[data-theme="dark"]{
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink)}
 body{font-family:'Noto Sans KR',system-ui,-apple-system,sans-serif;font-size:13px;line-height:1.5;overflow:hidden;
-  display:flex;flex-direction:column;height:100dvh;padding-top:var(--safe-t);-webkit-font-smoothing:antialiased}
+  display:flex;flex-direction:column;height:100vh;height:100dvh;padding-top:var(--safe-t);-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea,select{font:inherit;color:inherit}
 #appbg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
@@ -136,7 +136,7 @@ body.exporting .safe-guide{display:none!important}
 .credit-block{font-size:var(--note-size);color:var(--c-trans);text-align:var(--note-align);line-height:1.5}
 .credit-block.pos-top{margin-bottom:calc(var(--p-gap) * 1.6)}
 .credit-block.pos-bottom{margin-top:calc(var(--p-gap) * 2)}
-.note-box{position:absolute;z-index:4;width:max-content;max-width:72%;white-space:pre-wrap;font-family:var(--f-note);font-size:var(--n-size);color:var(--c-note);line-height:1.5;padding:3px 5px;border-radius:7px;touch-action:none;cursor:grab;text-align:left;-webkit-user-select:none;user-select:none;word-break:keep-all;overflow-wrap:anywhere}
+.note-box{position:absolute;z-index:4;width:max-content;max-width:none;white-space:pre;font-family:var(--f-note);font-size:var(--n-size);color:var(--c-note);line-height:1.5;padding:3px 5px;border-radius:7px;touch-action:none;cursor:grab;text-align:left;-webkit-user-select:none;user-select:none;word-break:keep-all;overflow-wrap:normal}
 .note-box.bg-on{background:var(--n-bg);padding:7px 10px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
 .note-box.sel{outline:1.5px dashed var(--gold);outline-offset:3px}
 body.exporting .note-box.sel{outline:0}
@@ -1077,7 +1077,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-83';
+const APP_VER = 'p2d-85';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -1108,7 +1108,7 @@ const DEFAULT = {
   meta: {},
   layout: { mode: 'all', snap: true, txt: { dx: 0, dy: 0, r: 0, s: 1 }, para: {} },
   stickers: [],
-  tpl: { id: 'none', bezel: 'black', pc: '#161616', cardC: '#F8F8F6', feedC: '#FFFFFF', op: 1, fit: 'shrink', fill: true, av: null, cmOn: false, cm: [{ n: '', t: '' }], shd: { on: true, a: .35, ang: 180, dist: 4, sc: '#000000' }, ani: { ear: 'none', tail: 'none', band: 'none' }, g: { m: 50, pad: 35, w: 1, h: 'auto' }, tx: { day: '오늘', time: '오후 8:15', name: '달', uid: '@moon · 2시간', n1: '3', n2: '12', n3: '128', fid: 'moon.log', likes: '좋아요 128개', cap: '', song: '', artist: '' } },
+  tpl: { id: 'none', bezel: 'black', pc: '#161616', cardC: '#F8F8F6', feedC: '#FFFFFF', op: 1, fit: '', fill: true, av: null, cmOn: false, cm: [{ n: '', t: '' }], shd: { on: true, a: .35, ang: 180, dist: 4, sc: '#000000' }, ani: { ear: 'none', tail: 'none', band: 'none' }, g: { m: 50, pad: 35, w: 1, h: 'auto' }, tx: { day: '오늘', time: '오후 8:15', name: '달', uid: '@moon · 2시간', n1: '3', n2: '12', n3: '128', fid: 'moon.log', likes: '좋아요 128개', cap: '', song: '', artist: '' } },
   card: { kind: 'none', c: '#FBFBF9', ani: { ear: 'none', tail: 'none', band: 'none' }, sh: true, a: .45, ang: 135, dist: 10, sc: '#000000', g: { m: 28, pad: 24, w: 1, h: 'auto' } },
   ui: { theme: 'system', anim: true, favFonts: [], recent: [], lastChar: null, presets: [], looks: [], noFmtWarn: false, docId: null, lastBackup: null, intro: false, seenIntro: false, myStk: [], recentStk: [], favStk: [], stkOpt: {}, fold: {} },
 };
@@ -2262,7 +2262,10 @@ function migCard(st) { const c = st && st.card; if (!c || !c.kind || c.kind === 
   if (c.sh !== undefined) t.shd = { on: c.sh !== false, a: c.a ?? .45, ang: c.ang ?? 135, dist: c.dist ?? 10, sc: c.sc || '#000000' };
   if (c.ani && (c.ani.ear !== 'none' || c.ani.tail !== 'none' || c.ani.band !== 'none')) t.ani = c.ani;
   c.kind = 'none'; }
-function migTplG(st) { const t = st && st.tpl; if (t && t.g && FRAMES[t.id] && !FRAMES[t.id].dev && t.g.m === 24 && t.g.pad === 16) { t.g.m = 50; t.g.pad = 35; } }
+function migTplG(st) { const t = st && st.tpl;
+  /* 글 넘칠 때: 예전 기본값 'shrink'가 저장된 문서는 새 기본(메신저=스크롤, 나머지=줄이기)을 따르게 */
+  if (t && t.fitV !== 2) { if (t.fit === 'shrink') t.fit = ''; t.fitV = 2; }
+  if (t && t.g && FRAMES[t.id] && !FRAMES[t.id].dev && t.g.m === 24 && t.g.pad === 16) { t.g.m = 50; t.g.pad = 35; } }
 function frameSpecs() { const out = [];
   if (tplOn()) { const cardish = S.tpl.id === 'card' || S.tpl.id === 'photo', sd = S.tpl.shd || {};
     out.push({ who: 'tpl', kind: S.tpl.id, g: { ...FRAME_G.tpl, ...(S.tpl.g || {}) }, o: S.tpl, sh: cardish ? (sd.on === false ? false : cardShadow({ sh: true, ...sd })) : null }); }
@@ -2286,16 +2289,18 @@ let FL = null;   // 마지막 계산 (renderBoard마다)
 function textSlot() { FL = frameLayout(); return FL.plan.length ? { ...FL.R, W: FL.W, H: FL.H } : null; }
 function tplSlot() { return textSlot(); }
 /* 글자리에 맞추기: 높이가 정해진 틀에서 넘치면 글씨를 줄인다 */
+let TPL_SHRUNK = false;   // 줄이기로 실제 글이 작아졌는지 (안내 문구용)
 function fitTpl() {
-  const f = $('#flow'); tplScroll(false); if (tplFit() === 'scroll') { tplScroll(true); return; } ['--f-size', '--ttl-size', '--sub-size', '--n-size'].forEach(k => f.style.removeProperty(k));
+  const f = $('#flow'); TPL_SHRUNK = false; tplScroll(false); if (tplFit() === 'scroll') { tplScroll(true); return; } ['--f-size', '--ttl-size', '--sub-size', '--n-size'].forEach(k => f.style.removeProperty(k));
   if (!FL || !FL.plan.length || !FL.R.fixed || tplFit() !== 'shrink') return;
   const st = S.style, T = S.title, lim = FL.R.h; let k = 1; const ch = () => { const c = contentBox(); return c.h; };
   for (let i = 0; i < 26 && ch() > lim + 1 && k > .4; i++) { k -= .03;
     f.style.setProperty('--f-size', f1(st.size * k) + 'px'); f.style.setProperty('--ttl-size', f1(T.size * k) + 'px'); f.style.setProperty('--sub-size', f1(T.subSize * k) + 'px'); f.style.setProperty('--n-size', f1(S.noteStyle.size * k) + 'px'); }
+  TPL_SHRUNK = k < 1;
 }
 /* 글 넘칠 때 · 스크롤(기본): 글 묶음의 최대 높이를 글자리에 맞추고 아래에 붙여 위쪽을 숨긴다 (채팅을 아래로 내린 것처럼).
    최대 높이는 글 양과 상관없이 글자리로 정하므로, 미리보기에서 글을 고쳐 길어져도 그대로 위로 밀려 올라간다 */
-function tplFit() { return S.tpl.fit || 'scroll'; }
+function tplFit() { if (S.tpl.fit) return S.tpl.fit; return S.tpl.id === 'phone' && ['imsg', 'kakao', 'line'].includes(phoneApp(S.tpl)) ? 'scroll' : 'shrink'; }   // 기본: 메신저 화면 템플릿만 스크롤, 나머지는 줄이기
 function tplScroll(on) { const st = $('#flow .stack'); if (!st) return; st.classList.remove('st-scroll'); st.style.maxHeight = '';
   if (!on || !FL || !FL.plan.length || !FL.R.fixed) return; const other = Math.max(0, contentBox().h - st.offsetHeight);
   st.style.maxHeight = Math.max(20, FL.R.h - other) + 'px'; st.classList.add('st-scroll'); }
@@ -2913,7 +2918,9 @@ function fitBoard() {
   const ratio = RATIO[S.board.ratio], over = ratio && H > Math.round(W * ratio) + 1, sn = $('#stageNote');
   sn.innerHTML = '';
   const st = $('#flow .stack.st-scroll'), scrolled = st && st.scrollHeight > st.clientHeight + 4;
-  if (scrolled) sn.append('글이 길어져서 위로 스크롤 되었어요', ' ', h('button', { class: 'link-btn', onclick: () => openSheet('card') }, '글 넘칠 때 설정'));
+  const fitLink = () => h('button', { class: 'link-btn', onclick: () => openSheet('card') }, '글 넘칠 때 설정');
+  if (scrolled) sn.append('글이 길어져서 위로 스크롤 되었어요', ' ', fitLink());
+  else if (TPL_SHRUNK) sn.append('글이 넘쳐서 비율에 맞게 줄어들었어요', ' ', fitLink());
   else if (over) sn.append('글이 판 비율보다 길어서 판이 아래로 늘어났어요', ...(S.pages.mode !== 'auto' ? [' ', h('button', { class: 'link-btn', onclick: () => { set('pages.mode', 'auto'); toast('판에 맞춰 여러 장으로 나눴어요'); } }, '자동으로 나누기')] : []));
   const key = W + 'x' + H;
   if (key !== _bgSize) { _bgSize = key; scheduleBg(); }
@@ -4656,7 +4663,7 @@ async function captureBoard(h2c) {
   /* 답장 인용의 줄 수 자르기(-webkit-box)는 html2canvas가 모르고, 글자를 굳히면 높이도 바뀐다 →
      지금 보이는 높이 그대로 보통 블록 + 넘침 숨김으로 바꿔 둔다 (화면 모양은 같다) */
   /* 주석: 저장용 복사본에서 폭이 달라져 줄이 바뀌지 않게 지금 폭으로 고정 */
-  F().querySelectorAll('.note-box').forEach(b => { b.style.width = (b.offsetWidth + 2) + 'px'; b.style.maxWidth = 'none'; b.style.whiteSpace = 'pre'; });   // 줄은 굳힌 자리에서만 바뀐다
+  F().querySelectorAll('.note-box').forEach(b => { b.style.width = getComputedStyle(b).width; b.style.maxWidth = 'none'; b.style.whiteSpace = 'pre'; b.style.overflowWrap = 'normal'; b.style.wordBreak = 'keep-all'; b.dataset.nbw = b.style.width; });   // 줄은 굳힌 자리에서만 바뀐다
   F().querySelectorAll('.rp-n, .rp-t, .rp-h, .rp-qt').forEach(e => { const rr = e.getBoundingClientRect(), hh = rr.height * (e.offsetWidth / (rr.width || 1)); if (!hh) return;
     e.style.display = 'block'; e.style.webkitLineClamp = 'none'; e.style.boxSizing = 'border-box'; e.style.height = hh.toFixed(3) + 'px'; e.style.maxHeight = hh.toFixed(3) + 'px'; e.style.overflow = 'hidden'; });
   await raf2();
@@ -4717,7 +4724,9 @@ async function captureBoard(h2c) {
     b.dataset.hcg = String(hcG.length); hcG.push(cv.toDataURL('image/png')); });
   const shot = await h2c(board, { scale: SC, backgroundColor: null, useCORS: true, logging: false, width: W, height: Hh, windowWidth: W, windowHeight: Hh, scrollX: 0, scrollY: 0,
     ignoreElements: el => ['boardBg', 'safeGuide', 'stkBelow', 'stkAbove', 'lySel', 'lyGv', 'lyGh', 'tplBack', 'tplOver'].includes(el.id),
-    onclone: doc => { doc.querySelectorAll('[data-hcg]').forEach(b => { const u = hcG[+b.dataset.hcg]; if (!u) return; b.style.backgroundImage = `url(${u})`; b.style.backgroundSize = '100% 100%'; b.style.backgroundRepeat = 'no-repeat'; b.style.backgroundOrigin = 'border-box'; b.style.backgroundColor = '#FFFFFF'; });
+    onclone: doc => { /* 주석: 판 밖으로 나가도 줄이 바뀌지 않게 (복사본 창 폭 · 회전과 상관없이) */
+      doc.querySelectorAll('.note-box').forEach(b => { b.style.whiteSpace = 'pre'; b.style.maxWidth = 'none'; b.style.overflowWrap = 'normal'; if (b.dataset.nbw) b.style.width = b.dataset.nbw; b.querySelectorAll('[data-glyph]').forEach(g => { g.style.whiteSpace = 'pre'; }); });
+      doc.querySelectorAll('[data-hcg]').forEach(b => { const u = hcG[+b.dataset.hcg]; if (!u) return; b.style.backgroundImage = `url(${u})`; b.style.backgroundSize = '100% 100%'; b.style.backgroundRepeat = 'no-repeat'; b.style.backgroundOrigin = 'border-box'; b.style.backgroundColor = '#FFFFFF'; });
       doc.querySelectorAll('[data-hlk]').forEach(mk => { mk.style.background = 'transparent'; mk.style.backgroundImage = 'none'; mk.style.textDecoration = 'none'; });
       doc.querySelectorAll('[data-hlh]').forEach(host => { const H = hlHosts[+host.dataset.hlh]; if (!H) return; const cs = doc.defaultView.getComputedStyle(host);
         if (cs.position === 'static') host.style.position = 'relative'; if (cs.zIndex === 'auto') host.style.zIndex = '0';
@@ -5294,7 +5303,7 @@ function applyCombo(cb) {
   lookApply(comboLook(cb));
   if (!REC.lock.stk) {   // 추천이 붙인 스티커는 바꿀 때 갈아 끼운다
     S.stickers = S.stickers.filter(s => !(s.rec && s.page === PAGE.cur));
-    if (cb.stk) { addSticker(cb.stk.t, cb.stk.o); const st = S.stickers.at(-1); st.rec = true; st.x = S.board.width - st.w / 2 - 22; st.y = st.h / 2 + 26; persist(); renderStickers(); }
+    if (cb.stk) { addSticker(cb.stk.t, cb.stk.o); const st = S.stickers[S.stickers.length - 1]; st.rec = true; st.x = S.board.width - st.w / 2 - 22; st.y = st.h / 2 + 26; persist(); renderStickers(); }
   }
   REC.on = cb.id; toast(`“${cb.name}” 적용 — 되돌리기로 돌아가요`); reopen();
 }
