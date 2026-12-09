@@ -510,6 +510,8 @@ html[data-theme="dark"] .emo{filter:brightness(0) invert(.94)}
 .stk{position:absolute;transform-origin:50% 50%}
 .stk svg{display:block;width:100%;height:100%;overflow:visible}
 .flow.xf-off,.flow.xf-off [data-k]{transform:none!important}
+/* 저장 굳히기 동안 주석도 세운다: 기울어진 채 재면 글자 높이가 비탈져서 줄바꿈으로 잘못 굳는다 */
+.flow.xf-off .note-box{transform:none!important}
 .ly-open{display:none!important;align-self:flex-end;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;margin:0 0 8px;border-radius:15px;background:var(--chip);color:var(--ink);font-size:11.5px}
 .ly-open svg{width:15px;height:15px}
 .ly-head{display:none;align-items:center;gap:8px;width:100%;margin:0 0 8px}
@@ -1077,7 +1079,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-85';
+const APP_VER = 'p2d-86';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
