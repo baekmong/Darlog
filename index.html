@@ -456,7 +456,6 @@ textarea.txt{height:auto;min-height:64px;padding:9px 12px;resize:vertical;line-h
 .page-num.pos-bc{left:0;right:0;text-align:center;bottom:calc(var(--pad) * .45)}
 .page-num.pos-br{right:var(--pad);bottom:calc(var(--pad) * .45)}
 .page-num.pos-tr{right:var(--pad);top:calc(var(--pad) * .45)}
-.pg-sep{margin-left:6px;border:1px solid var(--line,#ddd);background:transparent;color:inherit;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;opacity:.75}.pg-sep.on{background:#151515;color:#fff;border-color:#151515;opacity:1}
 .pager{display:flex;align-items:center;gap:6px;margin-top:10px;padding:2px 6px;border-radius:12px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:var(--shadow);font-size:12px;font-variant-numeric:tabular-nums}
 .pager[hidden]{display:none}
 .pager button{font-size:20px;line-height:1}
@@ -515,13 +514,19 @@ html[data-theme="dark"] .emo{filter:brightness(0) invert(.94)}
 .flow.xf-off .note-box{transform:none!important}
 .ly-open{display:none!important;align-self:flex-end;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;margin:0 0 8px;border-radius:15px;background:var(--chip);color:var(--ink);font-size:11.5px}
 .ly-open svg{width:15px;height:15px}
-.ly-head{display:none;align-items:center;gap:8px;width:100%;margin:0 0 8px}
-.ly-head>span{font-size:11.5px;color:var(--sub)}
+.ly-head{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px}
+.ly-head.empty{display:none}
+.sw-pill[hidden]{display:none!important}
+body:not(.ly-on) .ly-head .ly-only{display:none}
+.sw-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line,rgba(0,0,0,.1));background:var(--glass,#fff);color:var(--sub,#666);border-radius:999px;padding:4px 5px 4px 12px;font:inherit;font-size:12px;white-space:nowrap}
+.sw-pill .sw{position:relative;width:28px;height:16px;border-radius:8px;background:rgba(0,0,0,.18);transition:background .15s}
+.sw-pill .sw::after{content:'';position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw-pill.on{color:var(--ink,#151515)}.sw-pill.on .sw{background:#151515}.sw-pill.on .sw::after{transform:translateX(12px)}
 .ly-head .btn-primary{margin-left:auto}
 .ly-bar{display:none!important}
 body.ly-on.v-preview .ly-bar{display:flex!important}
 body.ly-on #dock{display:none!important}
-body.ly-on .ly-head{display:flex}
+body.ly-on .ly-head{display:flex!important}
 body.ly-on .ly-open{display:none}
 body.ly-on .flow{-webkit-user-select:none;user-select:none;caret-color:transparent}
 body.ly-on .board{touch-action:none}
@@ -853,7 +858,7 @@ span.tok-call.ico{min-width:0;padding:.05em .1em}
 
   <section class="view view-preview" id="viewPreview">
     <div class="stage" id="stage">
-      <div class="ly-head" id="lyHead"><span>글 옮기기</span><div class="mseg" id="lyModeSeg"><button data-m="all">발췌 전체</button><button data-m="para">문단씩</button></div><button class="btn-primary" id="lyDone">완료</button></div>
+      <div class="ly-head" id="lyHead"><button class="sw-pill" id="pgSep" aria-pressed="false">장마다 꾸미기<i class="sw" aria-hidden="true"></i></button><button class="sw-pill ly-only" id="lyParaSw" aria-pressed="false">문단씩 옮기기<i class="sw" aria-hidden="true"></i></button><button class="btn-primary ly-only" id="lyDone">완료</button></div>
       <button class="ly-open" id="lyBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>배치 · 스티커</button>
       <div class="board-wrap" id="boardWrap">
         <div class="board" id="board">
@@ -868,7 +873,7 @@ span.tok-call.ico{min-width:0;padding:.05em .1em}
           <div class="ly-sel" id="lySel" hidden><i class="ly-rt" aria-label="돌리기"></i><i class="ly-rs" aria-label="크기"></i></div>
         </div>
       </div>
-      <div class="pager" id="pager" hidden><button class="icon-btn sm" id="pgPrev" aria-label="이전 장">‹</button><span id="pgInfo"></span><button class="icon-btn sm" id="pgNext" aria-label="다음 장">›</button><button class="pg-sep" id="pgSep" aria-pressed="false">장마다 꾸미기</button></div>
+      <div class="pager" id="pager" hidden><button class="icon-btn sm" id="pgPrev" aria-label="이전 장">‹</button><span id="pgInfo"></span><button class="icon-btn sm" id="pgNext" aria-label="다음 장">›</button></div>
       <p class="stage-note" id="stageNote"></p>
     </div>
   </section>
@@ -1082,7 +1087,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-92';
+const APP_VER = 'p2d-93';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -3015,7 +3020,8 @@ function updatePager() {
   pg.hidden = PAGE.count <= 1;
   $('#pgInfo').textContent = `${PAGE.cur + 1} / ${PAGE.count}`;
   $('#pgPrev').disabled = PAGE.cur <= 0; $('#pgNext').disabled = PAGE.cur >= PAGE.count - 1;
-  const sp = $('#pgSep'); if (sp) { sp.classList.toggle('on', !!S.pages.sep); sp.setAttribute('aria-pressed', String(!!S.pages.sep)); sp.onclick = () => { S.pages.sep = !S.pages.sep; pagesSepAfter(); renderBoard(); }; }
+  const lh = $('#lyHead'); if (lh) lh.classList.toggle('empty', PAGE.count <= 1);
+  const sp = $('#pgSep'); if (sp) { sp.hidden = PAGE.count <= 1; sp.classList.toggle('on', !!S.pages.sep); sp.setAttribute('aria-pressed', String(!!S.pages.sep)); sp.onclick = () => { S.pages.sep = !S.pages.sep; pagesSepAfter(); renderBoard(); }; }
 }
 function pagesSepAfter() { if (S.pages.sep) { S.pageDeco = {}; pdSync(); toast('이제 장마다 배경 · 색 · 템플릿 · 카드 · 배치를 따로 정해요'); } else { S.pageDeco = {}; toast('모든 장이 지금 장 꾸미기로 같아졌어요'); } persist(); scheduleBg(); }
 function goPage(d) { const n = Math.max(0, Math.min(PAGE.count - 1, PAGE.cur + d)); if (n === PAGE.cur) return; usePage(n); if (LY.on) LY.sel = null; if (typeof hideTalk === 'function') hideTalk(); renderBoard(); scheduleBg(); }
@@ -4936,7 +4942,7 @@ function drawLySel() {
   mini.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left + r.width / 2 - mw / 2)) + 'px'; mini.style.top = Math.max(hb + 4, Math.min(room - mh, top)) + 'px';
 }
 function afterLy(stk) { persist(); if (stk) renderStickers(); applyLayoutXf(); drawLySel(); if (SHEET.cur === 'layers') reopen(); }
-function setLyMode(m) { S.layout.mode = m; persist(); LY.sel = null; $$('#lyModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); drawLySel(); toast(m === 'all' ? '발췌 전체가 함께 움직여요' : '문단마다 따로 옮겨요'); }
+function setLyMode(m) { S.layout.mode = m; persist(); LY.sel = null; { const t = $('#lyParaSw'); t.classList.toggle('on', m === 'para'); t.setAttribute('aria-pressed', String(m === 'para')); } drawLySel(); toast(m === 'all' ? '발췌 전체가 함께 움직여요' : '문단마다 따로 옮겨요'); }
 
 /* ── 켜고 끄기 ── */
 function setLy(on) {
@@ -4946,7 +4952,7 @@ function setLy(on) {
   if (on) { if (typeof hideTalk === 'function') hideTalk(); if (typeof MULTI !== 'undefined' && MULTI) endMulti(); closeSheet(); getSelection().removeAllRanges(); $('#fmtBar').hidden = true; }
   else closeSheet();
   $$('.seg-mode button').forEach(b => b.setAttribute('aria-selected', String(on ? b.dataset.view === 'layout' : b.dataset.view === VIEW))); moonFace();
-  $$('#lyModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === S.layout.mode));
+  { const t = $('#lyParaSw'); t.classList.toggle('on', S.layout.mode === 'para'); t.setAttribute('aria-pressed', String(S.layout.mode === 'para')); }
   $('#lyBar [data-ly="snap"]').classList.toggle('on', S.layout.snap !== false);
   drawLySel();
 }
@@ -5052,7 +5058,7 @@ function bindLayout() {
   /* 위 · 아래 막대 */
   $('#lyBtn').onclick = () => setLy(true);
   $('#lyDone').onclick = () => setLy(false);
-  $$('#lyModeSeg button').forEach(b => b.onclick = () => setLyMode(b.dataset.m));
+  $('#lyParaSw').onclick = () => setLyMode(S.layout.mode === 'para' ? 'all' : 'para');
   $$('#lyBar button').forEach(b => b.onclick = () => {
     const k = b.dataset.ly;
     if (k === 'text') { checkpoint(); const n = { id: 'n' + uid(), text: '새 글', fx: 0.36, fy: 0.45, page: PAGE.cur }; S.notes.push(n); persist(); renderBoard(); LY.sel = { t: 'note', id: n.id }; drawLySel(); toast('글상자를 넣었어요 · 주석 시트에서 고쳐요'); }
