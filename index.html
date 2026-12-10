@@ -935,7 +935,7 @@ span.tok-call.ico{min-width:0;padding:.05em .1em}
 <script>
 'use strict';
 /* 형광펜은 굵은 밑줄로 칠한다. 밑줄 두께 · 위치를 못 쓰는 브라우저(옛 iOS 등)는 배경으로 */
-try { if (!(window.CSS && CSS.supports && CSS.supports('text-underline-offset', '-1em') && CSS.supports('text-decoration-thickness', '1em'))) document.documentElement.classList.add('no-ulo'); } catch (_) {}
+try { if (!(window.CSS && CSS.supports && CSS.supports('text-underline-offset', '-1em') && CSS.supports('text-decoration-thickness', '1em')) || (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android|Edg\//.test(navigator.userAgent))) document.documentElement.classList.add('no-ulo'); } catch (_) {}
 /* ═══════════ 도구 ═══════════ */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1079,7 +1079,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-86';
+const APP_VER = 'p2d-87';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -4649,6 +4649,7 @@ function h2cShift(mk, lineTop, k = 1) {
     pr.style.cssText = 'display:inline-block;width:0;height:0;margin:0;padding:0;border:0;vertical-align:baseline'; t.parentNode.insertBefore(pr, t);
     const real = pr.getBoundingClientRect().top; pr.remove();
     const d = h2cBaseline(cs.fontFamily, cs.fontSize) - (real - lineTop) * k; return Math.abs(d) < 8 ? d : 0; } catch (_) { return 0; } }
+let GY_ON = false;
 async function captureBoard(h2c) {
   const board = $('#board');
   let SC = S.board.scale;
@@ -4702,6 +4703,12 @@ async function captureBoard(h2c) {
   /* 형광펜 · 가리기 배경: html2canvas는 글자를 감싼 인라인 배경을 위로 밀려 그릴 때가 있다(굵게가 없는 형광펜).
      그래서 화면에서 줄마다 자리를 재 두고, 복사본에서는 그 자리에 상자를 글자 아래(z-index:-1)로 직접 깔아 준다 */
   const hlHosts = []; const HOST = '.bub, .q-body, .pp, .ttl, .sub, .note-box, .note-block, .credit-block';
+  /* 글자 높이: html2canvas는 자기 기준선에 글자를 그려 말풍선 안 글자가 살짝 내려간다 → 굳힌 글자 칸마다 차이를 재서 복사본에서 그만큼 올린다 */
+  GY_ON = false;
+  if (frozen) { const gyC = {}, rg = document.createRange(), gk = scaleK();
+    F().querySelectorAll('[data-glyph]').forEach(g => { const t = g.firstChild; if (!t || t.nodeType !== 3 || !t.textContent.trim()) return; const cs = getComputedStyle(g), key = cs.fontFamily + '|' + cs.fontSize + '|' + cs.lineHeight;
+      if (!(key in gyC)) { rg.selectNodeContents(t); const r = rg.getClientRects()[0]; gyC[key] = r ? h2cShift(g, r.top, gk) : 0; }
+      if (gyC[key]) { g.dataset.gy = gyC[key].toFixed(2); GY_ON = true; } }); }
   F().querySelectorAll('.hl, .spoil').forEach(mk => { const isHl = mk.classList.contains('hl'), mcs = getComputedStyle(mk), bg = isHl ? (mk.closest('.no-ulo') ? mcs.backgroundColor : (mcs.textDecorationColor || mcs.webkitTextDecorationColor || mcs.getPropertyValue('--hl').trim())) : mcs.backgroundColor; if (!bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg)) return;
     const host = mk.closest(HOST) || mk.parentElement; if (!host) return; let i = host.dataset.hlh; if (i == null) { i = host.dataset.hlh = String(hlHosts.length); hlHosts.push({ boxes: [] }); }
     const hr = host.getBoundingClientRect(), k = host.offsetWidth / (hr.width || host.offsetWidth || 1), rad = getComputedStyle(mk).borderTopLeftRadius;
@@ -4713,8 +4720,9 @@ async function captureBoard(h2c) {
         else lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }); } }
     if (isHl) {   // 형광펜: html2canvas가 글자 기준선을 그리는 자리에서 화면 CSS와 같은 띠(기준선 위 .98em ~ 아래 .24em)
       const tn0 = firstText(mk), fz = tn0 ? getComputedStyle(tn0.parentElement) : mcs, fs = parseFloat(fz.fontSize) || 12, base = h2cBaseline(fz.fontFamily, fz.fontSize);
-      for (const r of lines) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k + base - .98 * fs - host.clientTop, w: (r.right - r.left) * k, h: 1.22 * fs, bg, rad: '0px' });
-    } else { const dy = lines.length ? h2cShift(mk, lines[0].top, k) : 0;
+      const bse = GY_ON ? base - (lines.length ? h2cShift(mk, lines[0].top, k) : 0) : base;   // 글자를 화면 기준선으로 올렸으면 띠도 화면 기준선에
+      for (const r of lines) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k + bse - .98 * fs - host.clientTop, w: (r.right - r.left) * k, h: 1.22 * fs, bg, rad: '0px' });
+    } else { const dy = GY_ON ? 0 : (lines.length ? h2cShift(mk, lines[0].top, k) : 0);
       for (const r of lines) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k + dy - host.clientTop, w: (r.right - r.left) * k, h: (r.bottom - r.top) * k, bg, rad }); }
     mk.dataset.hlk = '1'; });
   /* 하트챗 그라데이션: html2canvas는 둥근 테두리 칸의 CSS 그라데이션을 아래로 밀려 그려 위에 흰 띠가 남는다 → 같은 크기 그림으로 바꿔 깐다 */
@@ -4728,6 +4736,7 @@ async function captureBoard(h2c) {
     ignoreElements: el => ['boardBg', 'safeGuide', 'stkBelow', 'stkAbove', 'lySel', 'lyGv', 'lyGh', 'tplBack', 'tplOver'].includes(el.id),
     onclone: doc => { /* 주석: 판 밖으로 나가도 줄이 바뀌지 않게 (복사본 창 폭 · 회전과 상관없이) */
       doc.querySelectorAll('.note-box').forEach(b => { b.style.whiteSpace = 'pre'; b.style.maxWidth = 'none'; b.style.overflowWrap = 'normal'; if (b.dataset.nbw) b.style.width = b.dataset.nbw; b.querySelectorAll('[data-glyph]').forEach(g => { g.style.whiteSpace = 'pre'; }); });
+      doc.querySelectorAll('[data-gy]').forEach(g => { g.style.position = 'relative'; g.style.top = (-parseFloat(g.dataset.gy)) + 'px'; });
       doc.querySelectorAll('[data-hcg]').forEach(b => { const u = hcG[+b.dataset.hcg]; if (!u) return; b.style.backgroundImage = `url(${u})`; b.style.backgroundSize = '100% 100%'; b.style.backgroundRepeat = 'no-repeat'; b.style.backgroundOrigin = 'border-box'; b.style.backgroundColor = '#FFFFFF'; });
       doc.querySelectorAll('[data-hlk]').forEach(mk => { mk.style.background = 'transparent'; mk.style.backgroundImage = 'none'; mk.style.textDecoration = 'none'; });
       doc.querySelectorAll('[data-hlh]').forEach(host => { const H = hlHosts[+host.dataset.hlh]; if (!H) return; const cs = doc.defaultView.getComputedStyle(host);
