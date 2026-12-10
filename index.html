@@ -125,7 +125,7 @@ body.exporting .safe-guide{display:none!important}
 .pp .tr{display:block;color:var(--c-trans);font-size:.86em;margin-top:.25em}
 .pp .dash{color:inherit}
 /* 형광펜: 배경 대신 굵은 밑줄로 칠한다. 배경은 글꼴의 위아래 여백(content area)을 따라가서 글꼴마다 글자보다 위로 뜨지만, 밑줄은 기준선에서 재므로 어떤 글꼴이든 글자에 맞는다 */
-.hl{text-decoration:underline;text-decoration-color:var(--hl);-webkit-text-decoration-color:var(--hl);text-decoration-thickness:1.22em;text-underline-offset:-.98em;-webkit-text-decoration-skip:none;text-decoration-skip-ink:none}
+.hl{text-decoration:underline;text-decoration-color:var(--hl);-webkit-text-decoration-color:var(--hl);text-decoration-thickness:1.16em;text-underline-offset:-.88em;-webkit-text-decoration-skip:none;text-decoration-skip-ink:none}
 .ttl-block{display:flex;flex-direction:column;gap:4px;text-align:var(--ttl-align)}
 .ttl-block.pos-top{margin-bottom:calc(var(--p-gap) * 2)}
 .ttl-block.pos-bottom{margin-top:calc(var(--p-gap) * 2)}
@@ -1079,7 +1079,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-87';
+const APP_VER = 'p2d-88';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -4721,7 +4721,7 @@ async function captureBoard(h2c) {
     if (isHl) {   // 형광펜: html2canvas가 글자 기준선을 그리는 자리에서 화면 CSS와 같은 띠(기준선 위 .98em ~ 아래 .24em)
       const tn0 = firstText(mk), fz = tn0 ? getComputedStyle(tn0.parentElement) : mcs, fs = parseFloat(fz.fontSize) || 12, base = h2cBaseline(fz.fontFamily, fz.fontSize);
       const bse = GY_ON ? base - (lines.length ? h2cShift(mk, lines[0].top, k) : 0) : base;   // 글자를 화면 기준선으로 올렸으면 띠도 화면 기준선에
-      for (const r of lines) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k + bse - .98 * fs - host.clientTop, w: (r.right - r.left) * k, h: 1.22 * fs, bg, rad: '0px' });
+      for (const r of lines) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k + bse - .88 * fs - host.clientTop, w: (r.right - r.left) * k, h: 1.16 * fs, bg, rad: '0px' });
     } else { const dy = GY_ON ? 0 : (lines.length ? h2cShift(mk, lines[0].top, k) : 0);
       for (const r of lines) hlHosts[i].boxes.push({ x: (r.left - hr.left) * k - host.clientLeft, y: (r.top - hr.top) * k + dy - host.clientTop, w: (r.right - r.left) * k, h: (r.bottom - r.top) * k, bg, rad }); }
     mk.dataset.hlk = '1'; });
