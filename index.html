@@ -210,7 +210,7 @@ body.multi .note-box,body.multi .credit-block{opacity:.35}
 .th-msg.side-R .bub-col{align-items:flex-end}
 .th-msg .bub-line{display:flex;align-items:flex-end;gap:.45em;min-width:0}
 .th-msg.side-R .bub-line{flex-direction:row-reverse}
-.th-msg .bub{padding:.95em 1.35em;border-radius:var(--bub-r);background:var(--c-bub);color:var(--c-bubfg);box-shadow:0 1px 3px rgba(0,0,0,.07);font-size:.93em;line-height:1.6;min-width:0}
+.th-msg .bub{padding:.95em 1.35em;border-radius:var(--bub-r);background:var(--c-bub);color:var(--c-bubfg);box-shadow:0 1px 3px rgba(0,0,0,.07);font-size:calc(var(--bub-fs,1) * 1em);line-height:1.6;min-width:0}
 .th-msg.side-L.tail .bub{border-top-left-radius:4px}
 .th-msg.side-R.tail .bub{border-top-right-radius:4px}
 .th-msg.cont.tail .bub{border-radius:var(--bub-r)}
@@ -456,6 +456,7 @@ textarea.txt{height:auto;min-height:64px;padding:9px 12px;resize:vertical;line-h
 .page-num.pos-bc{left:0;right:0;text-align:center;bottom:calc(var(--pad) * .45)}
 .page-num.pos-br{right:var(--pad);bottom:calc(var(--pad) * .45)}
 .page-num.pos-tr{right:var(--pad);top:calc(var(--pad) * .45)}
+.pg-sep{margin-left:6px;border:1px solid var(--line,#ddd);background:transparent;color:inherit;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;opacity:.75}.pg-sep.on{background:#151515;color:#fff;border-color:#151515;opacity:1}
 .pager{display:flex;align-items:center;gap:6px;margin-top:10px;padding:2px 6px;border-radius:12px;background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:var(--shadow);font-size:12px;font-variant-numeric:tabular-nums}
 .pager[hidden]{display:none}
 .pager button{font-size:20px;line-height:1}
@@ -867,7 +868,7 @@ span.tok-call.ico{min-width:0;padding:.05em .1em}
           <div class="ly-sel" id="lySel" hidden><i class="ly-rt" aria-label="돌리기"></i><i class="ly-rs" aria-label="크기"></i></div>
         </div>
       </div>
-      <div class="pager" id="pager" hidden><button class="icon-btn sm" id="pgPrev" aria-label="이전 장">‹</button><span id="pgInfo"></span><button class="icon-btn sm" id="pgNext" aria-label="다음 장">›</button></div>
+      <div class="pager" id="pager" hidden><button class="icon-btn sm" id="pgPrev" aria-label="이전 장">‹</button><span id="pgInfo"></span><button class="icon-btn sm" id="pgNext" aria-label="다음 장">›</button><button class="pg-sep" id="pgSep" aria-pressed="false">장마다 꾸미기</button></div>
       <p class="stage-note" id="stageNote"></p>
     </div>
   </section>
@@ -1081,7 +1082,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-90';
+const APP_VER = 'p2d-92';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -1107,7 +1108,7 @@ const DEFAULT = {
   fmt: { spoil: 'block', qtext: null, dq: 'keep', sq: 'narr', sqq: 'keep', narrIt: false, mixDia: true },
   sms: { on: true, style: 'bubble', side: 'R', bg: '#E9E9EB', fg: '#151515', accent: '#5B8DEF', brackets: false, head: true, maxw: 78 },
   hr: { map: { star: 'stars', dash: 'short' }, color: null, weight: 1, gap: 14, sym: 'diamond', symText: '♥', text: '시간이 흐르고' },
-  bubble: { showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24, ims: false, dqHide: true, style: 'basic', heartTint: '#D6D6DC', charColor: false },
+  bubble: { fs: 1, showAv: true, theme: 'msg', contHide: true, today: false, maxw: 74, radius: 16, tail: true, avSize: 24, ims: false, dqHide: true, style: 'basic', heartTint: '#D6D6DC', charColor: false },
   chars: [],
   meta: {},
   layout: { mode: 'all', snap: true, txt: { dx: 0, dy: 0, r: 0, s: 1 }, para: {} },
@@ -1916,7 +1917,7 @@ function scriptModel(o) { ensureStkFont('script'); const { txt = 'Merry Christma
   return { vw: 300, vh: 80, body: '', texts: [{ x: 150, y: 56, t: txt, s: f === 'Dancing Script' ? 40 : 46, f: `'${f}', cursive`, w: f === 'Dancing Script' ? 600 : 400, c, a: 'middle', sh }] }; }
 
 /* ── 플레이어 위젯 ── */
-function playerModel(o, id) { const { t = '노래 제목', a = '가수 이름', shape = 'wide', col = 'white', heart = true, art = null, tf = 'noto-sans', af = 'noto-sans' } = o;
+function playerModel(o, id) { const { t = '노래 제목', a = '가수 이름', shape = 'wide', col = 'white', heart = true, art = null, tf = 'noto-sans', af = 'noto-sans', ly = '' } = o; const LY = ly ? 22 : 0;
   const C = { white: { bg: '#FFFFFF', ink: '#151515', sub: '#74746E', tr: '#E6E6E2', fill: '#1A1A1A', hrt: '#C9C9C4', alb: '#E9E9E6', st: 'none' },
     black: { bg: '#18181A', ink: '#F1F1EE', sub: '#9C9C95', tr: '#3A3A3D', fill: '#F1F1EE', hrt: '#5A5A5E', alb: '#2A2A2D', st: 'none' },
     glass: { bg: 'rgba(255,255,255,.6)', ink: '#151515', sub: '#5E5E58', tr: 'rgba(0,0,0,.12)', fill: '#1A1A1A', hrt: 'rgba(0,0,0,.25)', alb: 'rgba(255,255,255,.6)', st: 'rgba(255,255,255,.85)' } }[col] || {};
@@ -1930,8 +1931,10 @@ function playerModel(o, id) { const { t = '노래 제목', a = '가수 이름', 
   const cut = (v, n) => [...v].length > n ? [...v].slice(0, n - 1).join('') + '…' : v;
   const TT = (x, y, n) => [{ x, y, t: cut(t, n), s: 13, w: 700, f: famCss(tf), c: C.ink }, { x, y: y + 15, t: cut(a, n + 4), s: 11, f: famCss(af), c: C.sub }];
   const TM = (x, y, w) => heart ? [{ x, y, t: '1:24', s: 9, f: SF.sans, c: C.sub }, { x: x + w, y, t: '3:38', s: 9, f: SF.sans, c: C.sub, a: 'end' }] : [];
-  if (shape === 'wide') return { vw: 300, vh: 100, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="299" height="99" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 76)}${hp(272, 14)}${bar(100, 52, 188)}${ctr(194, heart ? 74 : 66)}`, texts: [...TT(100, 28, 13), ...TM(100, 66, 188)] };
-  return { vw: 160, vh: 236, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="159" height="235" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 136)}${hp(132, 158)}${bar(14, 194, 132)}${ctr(80, heart ? 214 : 206)}`, texts: [...TT(14, 170, 9), ...TM(14, 208, 132)] }; }
+  const lyT = (cx, y, n) => ly ? [{ x: cx, y, t: '♪ ' + cut(ly, n), s: 10, f: famCss(af), c: C.sub, a: 'middle' }] : [];
+  if (shape === 'wide') return { vw: 300, vh: 100 + LY, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="299" height="${99 + LY}" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 76)}${hp(272, 14)}${bar(100, 52, 188)}${ctr(194, heart ? 74 : 66)}`, texts: [...TT(100, 28, 13), ...TM(100, 66, 188), ...lyT(150, 108, 30)] };
+  const lyOv = ly ? `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".12"/><stop offset=".55" stop-color="#000" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient><rect x="12" y="12" width="136" height="136" rx="10" fill="url(#${id}g)"/>` : '';   // 세로형: 가사는 앨범 위에 흰 글씨로
+  return { vw: 160, vh: 236, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="159" height="235" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 136)}${lyOv}${hp(132, 158)}${bar(14, 194, 132)}${ctr(80, heart ? 214 : 206)}`, texts: [...TT(14, 170, 9), ...TM(14, 208, 132), ...(ly ? [{ x: 80, y: 138, t: cut(ly, 16), s: 10.5, w: 500, f: famCss(af), c: '#FFFFFF', a: 'middle' }] : [])] }; }
 
 /* ── 삐삐 ── */
 function pagerModel(o) { ensureStkFont('galmuri'); const { num = '1004', mean = '천사', time = '12:00', body = '#232325', scr = '#B7C79B', vib = true } = o;
@@ -2773,7 +2776,7 @@ function pageHtml(list, pi, pc, measure) {
     const c = charById(bub.char), cont = (B.contHide || ST) && prevChar === c.id && prevTh === th; prevChar = c.id; prevTh = th;
     const side = c.side === 'R' ? 'R' : 'L';
     const [bc, fc] = ST && !B.charColor ? APP_COL[ST][side] : [c.bub, c.fg];
-    const vars = `--c-bub:${bc};--c-bubfg:${fc};--c-name:${th === 'log' ? c.logColor : c.nameColor}${c.qbar ? ';--c-qbar:' + c.qbar : ''}${ST === 'heart' ? ';--hc-tint:' + (c.bub || '#D6D6DC') : ''}`;
+    const vars = `--c-bub:${bc};--c-bubfg:${fc};--c-name:${th === 'log' ? c.logColor : c.nameColor}${';--c-qbar:' + (c.qbar && c.qbar !== S.colors.qbar && c.qbar !== 'bub' ? c.qbar : (c.bub && lum(c.bub) < .9 ? c.bub : S.colors.qbar))}${ST === 'heart' ? ';--hc-tint:' + (c.bub || '#D6D6DC') : ''}`;
     const noAv = ST ? (ST === 'imsg' || ST === 'heart' || side === 'R') : (B.showAv === false || c.hideAv);
     const cls = `pp dia bubp th-${th} side-${side}${cont ? ' cont' : ''}${B.tail ? ' tail' : ''}${noAv ? ' noface' : ''}${ST ? ' st-' + ST : ''}${p.tok ? ' tok tok-' + p.tok.t : ''}`;
     const body = paraBodyHtml(p, m), name = esc(c.name), time = timeText(bub.time);
@@ -2902,7 +2905,7 @@ function applyVars() {
     '--f-body': famCss(st.font), '--f-size': st.size + 'px', '--f-lh': st.lh, '--f-ls': (st.ls / 100) + 'em',
     '--t-align': st.align, '--t-break': st.brk, '--p-gap': st.gap + 'px',
     '--c-dia': C.dia, '--c-narr': C.narr, '--c-trans': C.trans,
-    '--hl': rgbaOf(S.colors.hl, S.colors.hlA), '--c-qbar': S.colors.qbar,
+    '--hl': rgbaOf(S.colors.hl, S.colors.hlA), '--c-qbar': S.colors.qbar, '--bub-fs': S.bubble.fs ?? 1,
     '--f-title': T.font === 'same' ? famCss(st.font) : famCss(T.font), '--ttl-size': T.size + 'px', '--sub-size': T.subSize + 'px', '--ttl-align': T.align,
     '--c-ttl': T.color || C.dia, '--c-sub': T.subColor || C.narr, '--pad': st.pad + 'px', '--note-size': S.note.size + 'px', '--note-align': S.note.align,
     '--f-note': famCss(S.noteStyle.font === 'same' ? st.font : S.noteStyle.font), '--n-size': S.noteStyle.size + 'px', '--c-note': S.noteStyle.color || C.trans, '--n-bg': S.noteStyle.bg,
@@ -3012,7 +3015,9 @@ function updatePager() {
   pg.hidden = PAGE.count <= 1;
   $('#pgInfo').textContent = `${PAGE.cur + 1} / ${PAGE.count}`;
   $('#pgPrev').disabled = PAGE.cur <= 0; $('#pgNext').disabled = PAGE.cur >= PAGE.count - 1;
+  const sp = $('#pgSep'); if (sp) { sp.classList.toggle('on', !!S.pages.sep); sp.setAttribute('aria-pressed', String(!!S.pages.sep)); sp.onclick = () => { S.pages.sep = !S.pages.sep; pagesSepAfter(); renderBoard(); }; }
 }
+function pagesSepAfter() { if (S.pages.sep) { S.pageDeco = {}; pdSync(); toast('이제 장마다 배경 · 색 · 템플릿 · 카드 · 배치를 따로 정해요'); } else { S.pageDeco = {}; toast('모든 장이 지금 장 꾸미기로 같아졌어요'); } persist(); scheduleBg(); }
 function goPage(d) { const n = Math.max(0, Math.min(PAGE.count - 1, PAGE.cur + d)); if (n === PAGE.cur) return; usePage(n); if (LY.on) LY.sel = null; if (typeof hideTalk === 'function') hideTalk(); renderBoard(); scheduleBg(); }
 
 /* ═══════════ [메시지] ═══════════
@@ -3597,7 +3602,7 @@ function pageControls(B) {
     row('장 번호', tog('pages.num.on')));
   if (P.num.on) B.append(row('모양', h('div', { class: 'chips' }, [['frac', '1 / 3'], ['pad', '01'], ['dots', '● ○ ○'], ['dash', '01 — 03']].map(([v, l]) => h('button', { class: 'chip' + (P.num.style === v ? ' on' : ''), onclick: () => { set('pages.num.style', v); reopen(); } }, l)))),
     row('위치', seg('pages.num.pos', [['bc', '아래 가운데'], ['br', '아래 오른쪽'], ['tr', '위 오른쪽']])));
-  B.append(row('장마다 따로 꾸미기', tog('pages.sep', { after: () => { if (S.pages.sep) { S.pageDeco = {}; pdSync(); toast('이제 장마다 배경 · 색 · 템플릿 · 카드 · 배치를 따로 정해요'); } else { S.pageDeco = {}; toast('모든 장이 지금 장 꾸미기로 같아졌어요'); } persist(); scheduleBg(); setTimeout(reopen, 0); } })),
+  B.append(row('장마다 따로 꾸미기', tog('pages.sep', { after: () => { pagesSepAfter(); updatePager(); setTimeout(reopen, 0); } })),
     h('p', { class: 'hint' }, S.pages.sep ? `지금 ${PAGE.cur + 1}장을 꾸미는 중이에요. 판 아래 ‹ › 로 장을 넘겨 각각 꾸며요. 글꼴 · 글씨 크기는 모든 장이 같아요.` : '제목은 첫 장에만 나와요. 꾸미기는 모든 장에 똑같이 적용돼요. 켜면 장마다 따로 꾸며요.'));
 }
 SHEETS.board = (B) => {
@@ -3770,7 +3775,7 @@ SHEETS.bubble = (B) => {
     row('이어 말하면', h('span', { class: 'hint', style: { margin: 0, flex: 1 } }, '프사·이름 생략'), tog('bubble.contHide')),
     row('“오늘” 붙이기', tog('bubble.today')),
     row('프사 크기', slider('bubble.avSize', 14, 52, 1, px)));
-  if (themesInUse().has('msg')) B.append(row('모서리', slider('bubble.radius', 4, 24, 1, px)), row('최대 너비', slider('bubble.maxw', 50, 92, 1, v => v + '%')), (S.bubble.style || 'basic') === 'basic' ? row('꼬리', tog('bubble.tail')) : '');
+  if (themesInUse().has('msg')) B.append(row('글자 크기', slider('bubble.fs', .8, 1.2, .01, v => Math.round(v * 100) + '%')), row('모서리', slider('bubble.radius', 4, 24, 1, px)), row('최대 너비', slider('bubble.maxw', 50, 92, 1, v => v + '%')), (S.bubble.style || 'basic') === 'basic' ? row('꼬리', tog('bubble.tail')) : '');
 };
 const PRESET_KEYS = ['name', 'handle', 'av', 'bub', 'fg', 'nameColor', 'logColor', 'qbar', 'xmas', 'showName'];
 function presetRow(B, c) {
@@ -3809,7 +3814,7 @@ function charEditor(B, c) {
     w.append(m); return row(label, w); };
   if (c.av.type !== 'img') B.append(csw('프사 바탕', 'av.bg', ['#E6E1D8', '#DCE4EE', '#E8DCE4', '#151515']), csw('프사 그림', 'av.fg', ['#B9B1A3', '#FFFFFF', '#151515']));
   if (TH.has('msg')) B.append(S.bubble.style === 'heart' ? csw('말풍선', 'bub', [...HEART_TINTS.map(([cc, nm]) => [cc.toUpperCase(), nm]), '#FFFFFF', '#DCEBFA'], true) : csw('말풍선', 'bub', ['#FFFFFF', '#F5E2B8', '#DDE8DA', '#E2E1F2', '#E9E9EB', '#0A84FF']), csw('말풍선 글자', 'fg', ['#151515', '#FFFFFF']), csw('이름 색', 'nameColor', ['#5E5E57', '#151515']));
-  if (TH.has('quote')) { if (!c.qbar) c.qbar = S.colors.qbar; B.append(csw('막대 색', 'qbar', ['#B08A33', '#151515', '#8FA7C9', '#B3202A']), csw('글자', 'fg', ['#151515', '#5E5E57']), csw('이름 색', 'nameColor', ['#5E5E57', '#B08A33'])); }
+  if (TH.has('quote')) { B.append(csw('막대 색', 'qbar', ['#B08A33', '#151515', '#8FA7C9', '#B3202A']), csw('글자', 'fg', ['#151515', '#5E5E57']), csw('이름 색', 'nameColor', ['#5E5E57', '#B08A33'])); }
   if (TH.has('log')) B.append(csw('이름 색', 'logColor', LOG_NAME.map(x => x.toUpperCase())));
   /* 크리스마스 소품 */
   const X = c.xmas;
@@ -4209,7 +4214,7 @@ SHEETS.sticker = (B, R) => {
     const FS = [['noto-sans', 'Noto Sans'], ['noto-serif', 'Noto Serif'], ['gowun-dodum', '고운돋움'], ['en-dotgothic', 'DotGothic'], ['nanum-pen', '손글씨 펜'], ['en-playfair', 'Playfair']];
     B.append(stkPrev('player', o),
       row('앨범', h('button', { class: 'btn-sm', onclick: async () => { const f = await pickFile(); if (!f) return; const url = await readImage(f, 1400); openCrop(url, { shape: 'square', ratio: '1:1', lock: true }, out => stkChange(st, () => o.art = putImage(out))); } }, o.art ? '이미지 바꾸기 · 자르기' : '이미지 넣기 · 자르기'), ...(o.art ? [h('button', { class: 'btn-sm', onclick: () => C(() => o.art = null) }, '빼기')] : [])),
-      row('제목', txtS(o.t, '노래 제목', v => stkChange(st, () => o.t = v, true))), row('가수', txtS(o.a, '가수 이름', v => stkChange(st, () => o.a = v, true))),
+      row('제목', txtS(o.t, '노래 제목', v => stkChange(st, () => o.t = v, true))), row('가수', txtS(o.a, '가수 이름', v => stkChange(st, () => o.a = v, true))), row('가사 한 줄', txtS(o.ly || '', '비우면 안 보여요', v => stkChange(st, () => o.ly = v, true))),
       row('제목 글꼴', chipsEl(FS, o.tf, v => C(() => o.tf = v))), row('가수 글꼴', chipsEl(FS, o.af, v => C(() => o.af = v))),
       row('모양', h('div', { class: 'mseg' }, [['wide', '가로형'], ['tall', '세로형']].map(([v, l]) => h('button', { class: o.shape === v ? 'on' : '', onclick: () => C(() => o.shape = v) }, l)))),
       row('색', h('div', { class: 'mseg' }, [['white', '화이트'], ['black', '블랙'], ['glass', '반투명']].map(([v, l]) => h('button', { class: o.col === v ? 'on' : '', onclick: () => C(() => o.col = v) }, l)))),
