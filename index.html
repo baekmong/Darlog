@@ -1087,7 +1087,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-93';
+const APP_VER = 'p2d-94';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -1922,7 +1922,19 @@ function scriptModel(o) { ensureStkFont('script'); const { txt = 'Merry Christma
   return { vw: 300, vh: 80, body: '', texts: [{ x: 150, y: 56, t: txt, s: f === 'Dancing Script' ? 40 : 46, f: `'${f}', cursive`, w: f === 'Dancing Script' ? 600 : 400, c, a: 'middle', sh }] }; }
 
 /* ── 플레이어 위젯 ── */
-function playerModel(o, id) { const { t = '노래 제목', a = '가수 이름', shape = 'wide', col = 'white', heart = true, art = null, tf = 'noto-sans', af = 'noto-sans', ly = '' } = o; const LY = ly ? 22 : 0;
+function stkWrap(text, maxW, size, fam, wt) {
+  const g = (stkWrap.cv || (stkWrap.cv = document.createElement('canvas'))).getContext('2d'); g.font = `${wt} ${size}px ${fam}`;
+  const out = []; String(text).split('\n').forEach(par => { let line = '';
+    for (const ch of [...par]) { const t = line + ch; if (line && g.measureText(t).width > maxW) { const sp = line.lastIndexOf(' ');
+        if (sp > 0 && ch !== ' ') { out.push(line.slice(0, sp)); line = line.slice(sp + 1) + ch; } else { out.push(line.trimEnd()); line = ch === ' ' ? '' : ch; } } else line = t; }
+    out.push(line); }); return out.filter((l, i, a) => l || a.length === 1); }
+function playerModel(o, id) { const { t = '노래 제목', a = '가수 이름', shape = 'wide', col = 'white', heart = true, art = null, tf = 'noto-sans', af = 'noto-sans', ly = '' } = o;
+  const fam = famCss(af), tall = shape !== 'wide';
+  /* 가사: 폭을 재서 여러 줄로 감싼다. 세로형 4줄 · 가로형 2줄을 넘으면 글자를 조금씩 줄인다 */
+  const LYW = tall ? 124 : 272, LYN = tall ? 4 : 2; let lyS = tall ? 10.5 : 10, lyL = [];
+  if (ly) { for (; ; lyS -= .5) { lyL = stkWrap((tall ? '' : '♪ ') + ly, LYW, lyS, fam, tall ? 500 : 400); if (lyL.length <= LYN || lyS <= 7.5) break; }
+    if (lyL.length > LYN) { lyL = lyL.slice(0, LYN); lyL[LYN - 1] = lyL[LYN - 1].replace(/.$/, '…'); } }
+  const lyH = lyS * 1.38, LY = ly && !tall ? Math.round(lyL.length * lyH + 9) : 0;
   const C = { white: { bg: '#FFFFFF', ink: '#151515', sub: '#74746E', tr: '#E6E6E2', fill: '#1A1A1A', hrt: '#C9C9C4', alb: '#E9E9E6', st: 'none' },
     black: { bg: '#18181A', ink: '#F1F1EE', sub: '#9C9C95', tr: '#3A3A3D', fill: '#F1F1EE', hrt: '#5A5A5E', alb: '#2A2A2D', st: 'none' },
     glass: { bg: 'rgba(255,255,255,.6)', ink: '#151515', sub: '#5E5E58', tr: 'rgba(0,0,0,.12)', fill: '#1A1A1A', hrt: 'rgba(0,0,0,.25)', alb: 'rgba(255,255,255,.6)', st: 'rgba(255,255,255,.85)' } }[col] || {};
@@ -1936,10 +1948,10 @@ function playerModel(o, id) { const { t = '노래 제목', a = '가수 이름', 
   const cut = (v, n) => [...v].length > n ? [...v].slice(0, n - 1).join('') + '…' : v;
   const TT = (x, y, n) => [{ x, y, t: cut(t, n), s: 13, w: 700, f: famCss(tf), c: C.ink }, { x, y: y + 15, t: cut(a, n + 4), s: 11, f: famCss(af), c: C.sub }];
   const TM = (x, y, w) => heart ? [{ x, y, t: '1:24', s: 9, f: SF.sans, c: C.sub }, { x: x + w, y, t: '3:38', s: 9, f: SF.sans, c: C.sub, a: 'end' }] : [];
-  const lyT = (cx, y, n) => ly ? [{ x: cx, y, t: '♪ ' + cut(ly, n), s: 10, f: famCss(af), c: C.sub, a: 'middle' }] : [];
-  if (shape === 'wide') return { vw: 300, vh: 100 + LY, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="299" height="${99 + LY}" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 76)}${hp(272, 14)}${bar(100, 52, 188)}${ctr(194, heart ? 74 : 66)}`, texts: [...TT(100, 28, 13), ...TM(100, 66, 188), ...lyT(150, 108, 30)] };
-  const lyOv = ly ? `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".12"/><stop offset=".55" stop-color="#000" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient><rect x="12" y="12" width="136" height="136" rx="10" fill="url(#${id}g)"/>` : '';   // 세로형: 가사는 앨범 위에 흰 글씨로
-  return { vw: 160, vh: 236, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="159" height="235" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 136)}${lyOv}${hp(132, 158)}${bar(14, 194, 132)}${ctr(80, heart ? 214 : 206)}`, texts: [...TT(14, 170, 9), ...TM(14, 208, 132), ...(ly ? [{ x: 80, y: 138, t: cut(ly, 16), s: 10.5, w: 500, f: famCss(af), c: '#FFFFFF', a: 'middle' }] : [])] }; }
+  const lyT = (cx, y) => lyL.map((t, i) => ({ x: cx, y: f1(y + i * lyH), t, s: lyS, f: fam, c: C.sub, a: 'middle' }));
+  if (shape === 'wide') return { vw: 300, vh: 100 + LY, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="299" height="${99 + LY}" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 76)}${hp(272, 14)}${bar(100, 52, 188)}${ctr(194, heart ? 74 : 66)}`, texts: [...TT(100, 28, 13), ...TM(100, 66, 188), ...lyT(150, 100 + lyH + 2)] };
+  const gH = Math.min(136, lyL.length * lyH + 34), lyOv = ly ? `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient><clipPath id="${id}c"><rect x="12" y="12" width="136" height="136" rx="10"/></clipPath><g clip-path="url(#${id}c)"><rect x="12" y="12" width="136" height="136" fill="#000" fill-opacity=".12"/><rect x="12" y="${f1(148 - gH)}" width="136" height="${f1(gH)}" fill="url(#${id}g)"/></g>` : '';   // 세로형: 가사는 앨범 위에 흰 글씨로
+  return { vw: 160, vh: 236, sh: col === 'black' ? 2 : 1, body: `<rect x=".5" y=".5" width="159" height="235" rx="18" fill="${C.bg}" stroke="${C.st}"/>${album(12, 12, 136)}${lyOv}${hp(132, 158)}${bar(14, 194, 132)}${ctr(80, heart ? 214 : 206)}`, texts: [...TT(14, 170, 9), ...TM(14, 208, 132), ...lyL.map((t, i) => ({ x: 80, y: f1(140 - (lyL.length - 1 - i) * lyH), t, s: lyS, w: 500, f: fam, c: '#FFFFFF', a: 'middle' }))] }; }
 
 /* ── 삐삐 ── */
 function pagerModel(o) { ensureStkFont('galmuri'); const { num = '1004', mean = '천사', time = '12:00', body = '#232325', scr = '#B7C79B', vib = true } = o;
