@@ -1086,18 +1086,27 @@ const FONTS = [
   { id: 'en-dotgothic', name: 'DotGothic16', fam: 'DotGothic16', cat: '영문', css: G('DotGothic16') },
   { id: 'en-monoton', name: 'Monoton', fam: 'Monoton', cat: '영문', css: G('Monoton') },
 ];
-const FONT_CATS = ['전체', '고딕', '명조', '손글씨', '개성', '영문', '★'];
+const FONT_CATS = ['전체', '고딕', '명조', '손글씨', '개성', '영문', '내 글꼴', '★'];
 const _fontLoaded = new Set(['noto-sans']);
 function fontById(id) { return FONTS.find(f => f.id === id) || FONTS[0]; }
 function ensureFont(id) {
   const f = fontById(id); if (_fontLoaded.has(f.id)) return; _fontLoaded.add(f.id);
+  if (f.user) { const d = IMG[f.img]; if (!d) { _fontLoaded.delete(f.id); return; } document.head.append(h('style', null, `@font-face{font-family:'${f.fam}';src:url(${d});font-display:swap}`)); return; }
   if (f.css) document.head.append(h('link', { rel: 'stylesheet', href: f.css, crossorigin: 'anonymous' }));
   else if (f.face) document.head.append(h('style', null, f.face));
 }
+/* 내 글꼴: 기기에 넣은 글꼴 파일(S.ui.myFonts = [{ id, name, img }]) — 파일은 이미지 저장소에 함께 둔다 */
+function regMyFonts() { (S.ui.myFonts || []).forEach(m => { if (!FONTS.some(f => f.id === m.id)) FONTS.push({ id: m.id, name: m.name, fam: 'UF ' + m.id, cat: '내 글꼴', user: true, img: m.img }); }); }
+function addMyFont(file) { if (!/\.(ttf|otf|woff2?)$/i.test(file.name)) return toast('ttf · otf · woff · woff2 파일만 넣을 수 있어요', 'err');
+  if (file.size > 25 * 1024 * 1024) return toast('글꼴 파일이 너무 커요 (25MB까지)', 'err');
+  const r = new FileReader(); r.onload = () => { const img = putImage(r.result), id = 'uf' + uid(), name = file.name.replace(/\.[^.]+$/, '').slice(0, 30);
+    S.ui.myFonts = (S.ui.myFonts || []).concat({ id, name, img }); regMyFonts(); persist(); ensureFont(id); set('style.font', id); toast(name + ' 글꼴을 넣었어요'); if (SHEET.cur) reopen(); };
+  r.onerror = () => toast('글꼴 파일을 읽지 못했어요', 'err'); r.readAsDataURL(file); }
+function delMyFont(id) { S.ui.myFonts = (S.ui.myFonts || []).filter(m => m.id !== id); const i = FONTS.findIndex(f => f.id === id); if (i >= 0) FONTS.splice(i, 1); if (S.style.font === id) S.style.font = 'noto-sans'; persist(); renderAll(); }
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-101';
+const APP_VER = 'p2d-103';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -1186,7 +1195,7 @@ function putImage(dataUrl) {
 }
 function gcImages() {
   if (typeof LIB !== 'undefined' && !LIB.loaded) return;   // 보관함을 다 읽기 전엔 지우지 않는다
-  const used = new Set([S.bg.image.id, ...S.chars.map(c => c.av.img), ...S.chars.map(c => c.av.src), ...stkRefs(S), S.tpl && S.tpl.av, S.deco.band.im && S.deco.band.im.av, ...(S.ui.looks || []).flatMap(p => lookRefs(p.look)), ...(S.ui.myStk || []).flatMap(m => [m.id, m.src]), ...(S.ui.favStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...Object.entries(S.ui.stkOpt || {}).flatMap(([t, o]) => stkRefs({ stickers: [{ t, o: o || {} }] })),   /* 만들고 있는 스티커(폴라로이드 사진 · 플레이어 앨범) */ ...(S.ui.recentStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...(S.ui.presets || []).flatMap(p => [p.av.img, p.av.src]), ...(typeof LIB !== 'undefined' ? LIB.list.flatMap(d => d.refs || []) : [])]);
+  const used = new Set([...(S.ui.myFonts || []).map(m => m.img), S.bg.image.id, ...S.chars.map(c => c.av.img), ...S.chars.map(c => c.av.src), ...stkRefs(S), S.tpl && S.tpl.av, S.deco.band.im && S.deco.band.im.av, ...(S.ui.looks || []).flatMap(p => lookRefs(p.look)), ...(S.ui.myStk || []).flatMap(m => [m.id, m.src]), ...(S.ui.favStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...Object.entries(S.ui.stkOpt || {}).flatMap(([t, o]) => stkRefs({ stickers: [{ t, o: o || {} }] })),   /* 만들고 있는 스티커(폴라로이드 사진 · 플레이어 앨범) */ ...(S.ui.recentStk || []).flatMap(r => stkRefs({ stickers: [r] })), ...(S.ui.presets || []).flatMap(p => [p.av.img, p.av.src]), ...(typeof LIB !== 'undefined' ? LIB.list.flatMap(d => d.refs || []) : [])]);
   for (const st of HIST.undo.concat(HIST.redo)) { try { const o = JSON.parse(st); used.add(o.bg.image.id); o.chars.forEach(c => { used.add(c.av.img); used.add(c.av.src); }); stkRefs(o).forEach(k => used.add(k)); if (o.tpl && o.tpl.av) used.add(o.tpl.av); if (o.deco && o.deco.band && o.deco.band.im) used.add(o.deco.band.im.av); } catch (_) {} }
   const gone = Object.keys(IMG).filter(k => !used.has(k));
   gone.forEach(k => delete IMG[k]);
@@ -1255,6 +1264,13 @@ function mdInline(t) {
   return x;
 }
 function mdApply(p) {
+  /* 본문 속 /n = 문단 안 줄바꿈 (뒤에 영문자가 오는 주소 같은 건 그대로) */
+  if (p.text && /\/n(?![A-Za-z])/.test(p.text)) p.text = p.text.replace(/[ \t]*\/n(?![A-Za-z])[ \t]*/g, '\n');
+  if (p.trans && /\/n(?![A-Za-z])/.test(p.trans)) p.trans = p.trans.replace(/[ \t]*\/n(?![A-Za-z])[ \t]*/g, '\n');
+  mdApply0(p);
+  if (p.kind !== 'dia' || true) { if (p.html && p.html.includes('\n')) p.html = p.html.replace(/\n/g, '<br>'); else if (!p.html && p.text && p.text.includes('\n')) p.html = esc(p.text).replace(/\n/g, '<br>'); }
+}
+function mdApply0(p) {
   if (!S.opts.md) return;
   if (/[*=~_|]/.test(p.text)) { const html = mdInline(p.text); if (html !== esc(p.text)) { p.html = html; p.text = htmlText(html); } }
   if (p.trans && /[*=~_|]/.test(p.trans)) { const th = p.trans.split('\n').map(mdInline).join('<br>'); if (th !== textToHtml(p.trans)) { p.transHtml = th; p.trans = htmlText(th.replace(/<br>/g, '\n')); } }
@@ -3077,8 +3093,9 @@ let SEL_NOTE = null;        // 고른 주석 상자 id
 const flowEl = () => $('#flow');
 
 /* 주석 상자가 아주 사라지지만 않게: 끌기와 같은 기준(20px은 글 칸 안에 남김). 그 안이면 놓은 자리 그대로 둔다 */
-function clampNotes() { const f = flowEl(), W = f.offsetWidth, Hh = f.offsetHeight;
+function clampNotes() { const f = flowEl(), W = f.offsetWidth, Hh = f.offsetHeight; if (typeof applyLayoutXf === 'function') applyLayoutXf();   // 배치로 옮긴 글 위치를 먼저 얹고 잰다
   const br = $('#board').getBoundingClientRect(), M = 20 * (typeof BOARD_SCALE === 'number' ? BOARD_SCALE : 1);
+  if (br.width < 40 || br.height < 40 || $('#board').offsetParent === null) return;   // 판이 아직 안 보이면(화면 전환 중) 건드리지 않는다
   $$('.note-box', f).forEach(b => { /* 화면(판)에서 실제로 보이는 자리로 판단: 글을 배치로 옮겨 둔 경우 글 상자 기준으로 재면 멀쩡한 주석을 잘못 끌어당긴다 */
     const r = b.getBoundingClientRect(); if (r.right > br.left + M && r.left < br.right - M && r.bottom > br.top + M && r.top < br.bottom - M) return;
     const w = b.offsetWidth, h = b.offsetHeight, x = b.offsetLeft, y = b.offsetTop;
@@ -3464,7 +3481,7 @@ SHEETS.font = (B) => {
   B.append(chipsEl(FONT_CATS.map(c => [c, c === '★' ? '★ 즐겨찾기' : c]), cat, v => { SHEET.tab.fontCat = v; reopen(); }));
   const fav = new Set(S.ui.favFonts), list = h('div', { class: 'font-list' });
   const items = FONTS.filter(f => cat === '전체' || (cat === '★' ? fav.has(f.id) : f.cat === cat));
-  if (!items.length) list.append(h('p', { class: 'hint' }, '☆를 눌러 즐겨찾기에 넣어 보세요.'));
+  if (!items.length) list.append(h('p', { class: 'hint' }, cat === '내 글꼴' ? '아직 넣은 글꼴이 없어요.' : '☆를 눌러 즐겨찾기에 넣어 보세요.'));
   if (cat === '영문') B.append(h('p', { class: 'hint' }, '영문 글꼴이에요. 한글은 Noto Sans KR로 보여요.'));
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { ensureFont(e.target.dataset.id); io.unobserve(e.target); } }), { root: B });
   items.forEach(f => {
@@ -3474,6 +3491,10 @@ SHEETS.font = (B) => {
     it.onclick = () => { set('style.font', f.id); reopen(); };
     list.append(it); io.observe(it);
   });
+  if (cat === '내 글꼴' || cat === '전체') { const inp = h('input', { type: 'file', accept: '.ttf,.otf,.woff,.woff2', hidden: true }); inp.onchange = () => { if (inp.files[0]) addMyFont(inp.files[0]); };
+    B.append(h('div', { class: 'btn-row' }, h('button', { class: 'btn-ghost', onclick: () => inp.click() }, '+ 글꼴 파일 넣기'), inp),
+      h('p', { class: 'hint' }, 'ttf · otf · woff · woff2 파일을 넣으면 이 기기에서 쓸 수 있어요. 다른 기기나 백업 파일에는 글꼴이 따라가지 않아요. 저작권상 써도 되는 글꼴인지 확인해 주세요.'));
+    if (cat === '내 글꼴') (S.ui.myFonts || []).forEach(m => { const it = list.querySelector(`[data-id="${m.id}"]`); if (it) it.append(h('button', { class: 'star', 'aria-label': '글꼴 빼기', onclick: e => { e.stopPropagation(); if (confirm(m.name + ' 글꼴을 뺄까요?')) { delMyFont(m.id); reopen(); } } }, '✕')); }); }
   B.append(list);
 };
 
@@ -4977,7 +4998,7 @@ const aabb = g => { const a = Math.abs(g.r * Math.PI / 180), W = Math.abs(g.w * 
 function drawLySel() {
   const box = $('#lySel'), mini = $('#lyMini'); if (!box) return;
   const g = LY.on && selGeo(); box.hidden = !g; mini.hidden = !g || !!SHEET.cur;
-  if (!g) { drawMulti(); return; }
+  if (!g) { lyDrawMulti(); return; }
   const k = 1 / BOARD_SCALE;
   Object.assign(box.style, { left: f1(g.cx - g.w / 2) + 'px', top: f1(g.cy - g.h / 2) + 'px', width: f1(g.w) + 'px', height: f1(g.h) + 'px', transform: `rotate(${f1(g.r)}deg)`, '--hk': k });
   box.classList.toggle('grp', LY.sel.t === 'grp'); box.classList.toggle('free', LY.sel.t === 'stk' && ['shape', 'tape'].includes((stkById(LY.sel.id) || {}).t));
@@ -4987,9 +5008,9 @@ function drawLySel() {
   const s = LY.sel;
   box.classList.toggle('gsel', s.t === 'G');
   if (LY.multi) { B(`그룹 만들기 (${LY.multi.length})`, makeGroup, LY.multi.length > 1 ? 'on' : ''); SEP(); B('취소', () => { LY.multi = null; drawLySel(); }); }
-  else if (s.t === 'G') { B('함께 고르기', () => startMulti()); SEP(); B('그룹 풀기', () => { checkpoint(); S.groups = S.groups.filter(g => g.id !== s.id); LY.sel = null; afterLy(); toast('그룹을 풀었어요'); }, 'danger'); }
+  else if (s.t === 'G') { B('함께 고르기', () => lyStartMulti()); SEP(); B('그룹 풀기', () => { checkpoint(); S.groups = S.groups.filter(g => g.id !== s.id); LY.sel = null; afterLy(); toast('그룹을 풀었어요'); }, 'danger'); }
   else if (s.t === 'grp') { B('템플릿', () => openSheet('card')); B('틀 크기', () => openSheet('frame')); SEP(); B('문단씩 옮기기', () => setLyMode('para')); if (!isIdent(S.layout.txt)) { SEP(); B('원래 자리', () => { checkpoint(); S.layout.txt = { ...XF0 }; afterLy(); }); } }
-  if (!LY.multi && s.t !== 'G') { mini.prepend(h('span', { class: 'sep' })); mini.prepend(h('button', { onclick: e => { e.stopPropagation(); startMulti(); } }, '함께 고르기')); }
+  if (!LY.multi && s.t !== 'G') { mini.prepend(h('span', { class: 'sep' })); mini.prepend(h('button', { onclick: e => { e.stopPropagation(); lyStartMulti(); } }, '함께 고르기')); }
   if (LY.multi || s.t === 'G' || s.t === 'grp') {}
   else if (s.t === 'para') { B('전체로 옮기기', () => setLyMode('all')); if (!isIdent(S.layout.para[s.k])) { SEP(); B('원래 자리', () => { checkpoint(); delete S.layout.para[s.k]; afterLy(); }); } }
   else if (s.t === 'note') { B('주석 고치기', () => { setLy(false); setView('preview'); if (typeof selectNote === 'function') selectNote(s.id); openSheet('note'); }); }
@@ -5000,17 +5021,17 @@ function drawLySel() {
     SEP(); B('맨 앞', () => { checkpoint(); S.stickers = S.stickers.filter(x => x !== st).concat(st); afterLy(true); });
     B('복제', () => { checkpoint(); const c = JSON.parse(JSON.stringify(st)); c.id = 'k' + uid(); c.x += 14; c.y += 14; S.stickers.push(c); LY.sel = { t: 'stk', id: c.id }; afterLy(true); });
     B('삭제', () => { checkpoint(); S.stickers = S.stickers.filter(x => x !== st); LY.sel = null; afterLy(true); }, 'danger'); }
-  drawMulti();
+  lyDrawMulti();
   const r = box.getBoundingClientRect(), mw = mini.offsetWidth || 220, mh = mini.offsetHeight || 42, hb = $('#lyHead').getBoundingClientRect().bottom;
   /* 도구줄은 고른 것과 겹치지 않게: 주석처럼 작은 건 아래, 나머지는 위 (자리가 없으면 반대쪽) */
   const above = r.top - mh - 14, below = r.bottom + 14, pgEl = $('#pager'), pgTop = pgEl && !pgEl.hidden ? pgEl.getBoundingClientRect().top : innerHeight, room = Math.min(innerHeight - 140, pgTop - 8);   // 장 넘기기와 겹치지 않게
   const top = s.t === 'note' ? (below + mh <= room ? below : above) : (above < hb + 4 ? below : above);
   mini.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left + r.width / 2 - mw / 2)) + 'px'; mini.style.top = Math.max(hb + 4, Math.min(room - mh, top)) + 'px';
 }
-function drawMulti() { const w = $('#lyMulti'); if (!w) return; w.innerHTML = ''; w.style.setProperty('--hk', 1 / BOARD_SCALE);
+function lyDrawMulti() { const w = $('#lyMulti'); if (!w) return; w.innerHTML = ''; w.style.setProperty('--hk', 1 / BOARD_SCALE);
   (LY.multi || []).forEach(m => { const g = selGeoOne(m); if (!g) return; const d = document.createElement('div'); d.className = 'ly-mbox'; Object.assign(d.style, { left: f1(g.cx - g.w / 2) + 'px', top: f1(g.cy - g.h / 2) + 'px', width: f1(g.w) + 'px', height: f1(g.h) + 'px', transform: `rotate(${f1(g.r)}deg)` }); w.append(d); }); }
-function startMulti() { const s = LY.sel; LY.multi = s ? (s.t === 'G' ? gItems(gById(s.id)).map(m => ({ ...m })) : [{ ...s }]) : []; drawLySel(); toast('함께 묶을 것들을 눌러 고르세요'); }
-function toggleMulti(hit) { const add = hit.t === 'G' ? gItems(gById(hit.id)) : [hit];
+function lyStartMulti() { const s = LY.sel; LY.multi = s ? (s.t === 'G' ? gItems(gById(s.id)).map(m => ({ ...m })) : [{ ...s }]) : []; drawLySel(); toast('함께 묶을 것들을 눌러 고르세요'); }
+function lyToggleMulti(hit) { const add = hit.t === 'G' ? gItems(gById(hit.id)) : [hit];
   add.forEach(m => { const i = LY.multi.findIndex(x => selEq(x, m)); if (i >= 0) LY.multi.splice(i, 1); else LY.multi.push({ ...m }); }); drawLySel(); }
 function makeGroup() { const M = LY.multi || []; if (M.length < 2) return toast('두 개 이상 골라 주세요');
   checkpoint(); S.groups = (S.groups || []).map(g => ({ ...g, items: g.items.filter(x => !M.some(m => selEq(m, x))) })).filter(g => g.items.length > 1);
@@ -5127,7 +5148,7 @@ function bindLayout() {
     LP.set(e.pointerId, bpt(e));
     if (LP.size === 2 && LY.sel) { const [a, b] = [...LP.values()]; LG = { kind: 'pinch', d: Math.hypot(a.cx - b.cx, a.cy - b.cy), ang: Math.atan2(b.cy - a.cy, b.cx - a.cx), v0: lyGet(LY.sel), cp: false }; return; }
     let hit = hitSel(e);
-    if (LY.multi) { if (hit) toggleMulti(hit); LG = null; return; }
+    if (LY.multi) { if (hit) lyToggleMulti(hit); LG = null; return; }
     if (hit && hit.t === 'stk' && (stkById(hit.id) || {}).bind) { checkpoint(); const g = bindToGroup(stkById(hit.id)); hit = { t: 'G', id: g.id }; toast('예전 "글과 묶기"를 그룹으로 바꿨어요'); }
     if (!hit) { LY.sel = null; LG = null; drawLySel(); return; }
     LY.sel = hit; drawLySel();
@@ -5655,7 +5676,7 @@ function hideIntro(then) {
 /* ═══════════ 시작 ═══════════ */
 async function init() {
   loadState(); if (S.tpl && S.tpl.feedC === '#F3E9DD') S.tpl.feedC = '#FFFFFF'; pdApply(0); migCard(S); migTplG(S);
-  try { if (!(JSON.parse(localStorage.getItem(STORE) || '{}').stkV)) (S.stickers || []).forEach(s => { if (s.layer === 'mid') s.bind = true; }); } catch (_) {} await loadImages(); await libLoad();
+  try { if (!(JSON.parse(localStorage.getItem(STORE) || '{}').stkV)) (S.stickers || []).forEach(s => { if (s.layer === 'mid') s.bind = true; }); } catch (_) {} await loadImages(); try { regMyFonts(); if (fontById(S.style.font).user) { ensureFont(S.style.font); renderAll(); } } catch (_) {} await libLoad();
   $('#settingsBtn').innerHTML = IC.gear; $('#pkClose').innerHTML = IC.close;
   $('#undoBtn').innerHTML = IC.undo; $('#redoBtn').innerHTML = IC.redo;
   $$('#dock i[data-ic]').forEach(i => i.innerHTML = IC[i.dataset.ic]);
