@@ -1097,7 +1097,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-100';
+const APP_VER = 'p2d-101';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -3078,7 +3078,10 @@ const flowEl = () => $('#flow');
 
 /* 주석 상자가 아주 사라지지만 않게: 끌기와 같은 기준(20px은 글 칸 안에 남김). 그 안이면 놓은 자리 그대로 둔다 */
 function clampNotes() { const f = flowEl(), W = f.offsetWidth, Hh = f.offsetHeight;
-  $$('.note-box', f).forEach(b => { const w = b.offsetWidth, h = b.offsetHeight, x = b.offsetLeft, y = b.offsetTop;
+  const br = $('#board').getBoundingClientRect(), M = 20 * (typeof BOARD_SCALE === 'number' ? BOARD_SCALE : 1);
+  $$('.note-box', f).forEach(b => { /* 화면(판)에서 실제로 보이는 자리로 판단: 글을 배치로 옮겨 둔 경우 글 상자 기준으로 재면 멀쩡한 주석을 잘못 끌어당긴다 */
+    const r = b.getBoundingClientRect(); if (r.right > br.left + M && r.left < br.right - M && r.bottom > br.top + M && r.top < br.bottom - M) return;
+    const w = b.offsetWidth, h = b.offsetHeight, x = b.offsetLeft, y = b.offsetTop;
     if (x > W - 20 || x + w < 20) b.style.left = Math.max(20 - w, Math.min(W - 20, x)) + 'px';
     if (y > Hh - 20 || y + h < 20) b.style.top = Math.max(20 - h, Math.min(Hh - 20, y)) + 'px'; }); }
 function onBoardRendered() {
