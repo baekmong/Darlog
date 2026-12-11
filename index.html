@@ -785,7 +785,9 @@ span.tok-call.ico{min-width:0;padding:.05em .1em}
 
 /* 주석 말풍선 */
 .note-box.nb{background:var(--nb-bg);color:var(--nb-fg);padding:.5em .85em;border-radius:1.1em;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:visible}
-.note-box.nb-basic.nb-L{border-top-left-radius:.22em}.note-box.nb-basic.nb-R{border-top-right-radius:.22em}
+.note-box.nb-basic.nb-L.nb-T{border-top-left-radius:.22em}.note-box.nb-basic.nb-R.nb-T{border-top-right-radius:.22em}.note-box.nb-basic.nb-L.nb-B{border-bottom-left-radius:.22em}.note-box.nb-basic.nb-R.nb-B{border-bottom-right-radius:.22em}
+.note-box.nb-T .nb-tail{bottom:auto;top:-.02em;transform:scaleY(-1)}.note-box.nb-T.nb-R .nb-tail{transform:scale(-1,-1)}
+.note-box.nb-T .nb-t1{bottom:auto;top:-.42em}.note-box.nb-T .nb-t2{bottom:auto;top:-.88em}
 .note-box .nb-tail{position:absolute;bottom:-.02em;width:.95em;height:.8em;color:var(--nb-bg);pointer-events:none}
 .note-box.nb-L .nb-tail{left:-.38em}.note-box.nb-R .nb-tail{right:-.38em;transform:scaleX(-1)}
 .note-box .nb-t1,.note-box .nb-t2{position:absolute;display:block;border-radius:50%;background:var(--nb-bg);box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -1087,7 +1089,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-95';
+const APP_VER = 'p2d-96';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -2831,7 +2833,7 @@ function pageHtml(list, pi, pc, measure) {
   const bh0 = $('#board').offsetHeight || S.board.width;
   for (const n of S.notes) { if (n.fx == null) { n.fx = (n.x || 0) / S.board.width; n.fy = (n.y || 0) / bh0; } }
   for (const n of S.notes) if ((n.text || '').trim() && Math.min(n.page || 0, pc - 1) === pi) { const nb = n.bub && n.bub.shape ? n.bub : null;
-    const nbCls = nb ? ` nb nb-${nb.shape} nb-${nb.side === 'R' ? 'R' : 'L'}` : '', nbSty = nb ? `;--nb-bg:${nb.bg || '#FFFFFF'};--nb-fg:${S.noteStyle.color || inkOn(nb.bg || '#FFFFFF')}` : '';
+    const nbCls = nb ? ` nb nb-${nb.shape} nb-${nb.side === 'R' ? 'R' : 'L'} nb-${nb.v || (nb.shape === 'basic' ? 'T' : 'B')}` : '', nbSty = nb ? `;--nb-bg:${nb.bg || '#FFFFFF'};--nb-fg:${S.noteStyle.color || inkOn(nb.bg || '#FFFFFF')}` : '';
     html += `<div class="note-box${S.noteStyle.bgOn && !nb ? ' bg-on' : ''}${nbCls}${n.id === SEL_NOTE ? ' sel' : ''}" data-id="${n.id}" contenteditable="false" style="${n.px != null ? `left:${f1(n.px)}px;top:${f1(n.py)}px` : `left:${(n.fx * 100).toFixed(3)}%;top:${(n.fy * 100).toFixed(3)}%`}${n.r ? `;transform:rotate(${n.r.toFixed(2)}deg)` : ''}${nbSty}">${nb ? noteTail(nb) : ''}${S.noteStyle.arrow && !nb ? '⤷ ' : ''}${esc(n.text)}</div>`; }
   if (pc > 1 && S.pages.num.on) html += `<div class="page-num pos-${S.pages.num.pos}" contenteditable="false">${pageNumText(pi, pc)}</div>`;
   return { html, tlIdx };
@@ -3658,7 +3660,7 @@ SHEETS.note = (B) => {
     if (nb.shape) { const sw = h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } });
       ['#FFFFFF', '#FFE680', '#FFD1DC', '#DCEBFA', '#2B2B2B'].forEach(c => sw.append(h('button', { class: 'sw' + ((nb.bg || '#FFFFFF').toUpperCase() === c ? ' on' : ''), style: { background: c }, 'aria-label': c, onclick: () => setNb('bg', c) })));
       const cur = nb.bg || '#FFFFFF', m = customSw(cur, !['#FFFFFF', '#FFE680', '#FFD1DC', '#DCEBFA', '#2B2B2B'].includes(cur.toUpperCase())); m.onclick = () => openPicker(cur, v => { n.bub.bg = v; persist(); scheduleRender(); m.setCur(v); }, ok => { if (ok) { checkpoint(); persist(); renderBoard(); reopen(); } }); sw.append(m);
-      card.querySelector('.nb-rows').append(row('꼬리 방향', h('div', { class: 'mseg' }, [['L', '왼쪽'], ['R', '오른쪽']].map(([v, l]) => h('button', { class: (nb.side || 'L') === v ? 'on' : '', onclick: () => setNb('side', v) }, l)))), row('바탕색', sw)); }
+      card.querySelector('.nb-rows').append(row('꼬리 방향', h('div', { class: 'mseg' }, [['L', '왼쪽'], ['R', '오른쪽']].map(([v, l]) => h('button', { class: (nb.side || 'L') === v ? 'on' : '', onclick: () => setNb('side', v) }, l)))), row('위 · 아래', h('div', { class: 'mseg' }, [['T', '위'], ['B', '아래']].map(([v, l]) => h('button', { class: (nb.v || (nb.shape === 'basic' ? 'T' : 'B')) === v ? 'on' : '', onclick: () => setNb('v', v) }, l)))), row('바탕색', sw)); }
     B.append(card);
   });
   B.append(h('button', { class: 'btn-sm pri', style: { alignSelf: 'flex-start' }, onclick: () => {
