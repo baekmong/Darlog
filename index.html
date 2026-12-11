@@ -804,7 +804,8 @@ span.tok-call.ico{min-width:0;padding:.05em .1em}
 
 .crop-tools{flex-wrap:wrap}
 /* 형광펜 글을 드래그할 때 굵은 밑줄이 선택 글자색(검정)으로 칠해져 글씨가 안 보이던 것 */
-.hl::selection,.hl *::selection{color:inherit;-webkit-text-fill-color:currentColor;text-decoration-color:var(--hl);background-color:rgba(70,130,255,.28)}
+/* 드래그로 고르는 동안에는 형광펜을 배경 방식으로 바꿔 글씨가 덮이지 않게 (안드로이드 크롬은 고른 글의 밑줄을 글씨 위에 진하게 다시 칠한다) */
+.flow.sel-on .hl{text-decoration:none;background:linear-gradient(var(--hl),var(--hl)) no-repeat 0 var(--hl-by,0)/100% var(--hl-t,100%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
 </style>
 </head>
@@ -1096,7 +1097,7 @@ function ensureFont(id) {
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-99';
+const APP_VER = 'p2d-100';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -3064,6 +3065,9 @@ function smsBlock(p, m) {
   const vars = `--sms-bg:${o.bg || G.bg};--sms-fg:${o.fg || G.fg};--sms-ac:${G.accent};--sms-w:${G.maxw}%`;
   return `<div class="pp sms st-${st} side-${side}" data-k="${esc(p.key)}" style="${vars}"><span class="pick" contenteditable="false"></span><div class="sms-box">${st === 'card' ? head : ''}<div class="sms-body">${body}</div></div>${st !== 'card' ? head : ''}</div>`;
 }
+
+/* 글을 드래그해 고르는 중인지 표시 → 형광펜을 배경 방식으로 */
+document.addEventListener('selectionchange', () => { const f = document.getElementById('flow'); if (!f) return; const sel = getSelection(); const on = !!(sel && sel.rangeCount && !sel.isCollapsed && f.contains(sel.anchorNode)); f.classList.toggle('sel-on', on); });
 
 /* ═══════════ 미리보기 손대기: 서식 · 대사 누르기 · 여러 개 고르기 ═══════════ */
 let TAP = null;            // 눌러 둔 대사 key
