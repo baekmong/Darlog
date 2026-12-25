@@ -1193,7 +1193,7 @@ function delMyFont(id) { S.ui.myFonts = (S.ui.myFonts || []).filter(m => m.id !=
 function famCss(id) { const f = fontById(id); return `'${f.fam}', 'Noto Sans KR', sans-serif`; }
 
 /* ═══════════ 상태 ═══════════ */
-const APP_VER = 'p2d-153';
+const APP_VER = 'p2d-155';
 /* 예상 못 한 오류는 화면에 짧게 알려 준다(원인 찾기용) */
 addEventListener('error', e => { try { toast('오류: ' + (e.message || e.error), 'err'); } catch (_) {} });
 addEventListener('unhandledrejection', e => { try { toast('오류: ' + ((e.reason && e.reason.message) || e.reason), 'err'); } catch (_) {} });
@@ -4891,7 +4891,21 @@ function splitGraphemes(str) {
 }
 function blockOf(node) { let el = node.nodeType === 3 ? node.parentElement : node; const f = F(); while (el && el !== f) { if (getComputedStyle(el).display !== 'inline') return el; el = el.parentElement; } return el || f; }
 const spanMeasure = () => window.__spanMeasure != null ? !!window.__spanMeasure : document.documentElement.classList.contains('no-ulo');   // 사파리 · iOS
+/* 사파리 · iOS 저장: 화면(DOM)이 잡은 …의 칸보다 캔버스가 그리는 …가 넓을 때가 있어 뒤 글자와 붙는다(안드로이드는 같다).
+   → 화면에서 잰 칸을 그대로 두고, 그 안에 마침표를 같은 간격으로 놓는다. 점이 가운데 높이에 있는 글꼴은 모양이 달라지므로 그대로 둔다 */
+function dotInfo(pe) {
+  const cs = getComputedStyle(pe), key = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily].join('|'), C = dotInfo.c || (dotInfo.c = new Map());
+  if (C.has(key)) return C.get(key);
+  let w = 0;
+  try { const g = (dotInfo.g || (dotInfo.g = document.createElement('canvas').getContext('2d')));
+    g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const e = g.measureText('\u2026'), d = g.measureText('.'), hi = e.actualBoundingBoxAscent, lo = d.actualBoundingBoxAscent;
+    if (!(hi > lo * 1.8)) w = d.width; } catch (_) {}
+  C.set(key, w); return w;
+}
+const plainOf = () => F().textContent.replace(/\s+/g, '').replace(/\u2026/g, '...');   // 굳히기 앞뒤 글 비교용 (iOS는 …를 점 셋으로 놓는다)
 function freezeTextLayout() {
+  if (dotInfo.c) dotInfo.c.clear();
   const k = scaleK(), plans = [], boxes = [];
   F().querySelectorAll('.bub, .bub-row, .bub-col, .bub-face, .bub-name, .bub-time, .bub-meta, .bub-line, .log-head, .tl-head, .q-body').forEach(el => boxes.push([el, Math.round(el.getBoundingClientRect().width * k * 100) / 100]));
   F().querySelectorAll(UNIT_SEL).forEach(p => {
@@ -4942,6 +4956,8 @@ function freezeTextLayout() {
       const s = document.createElement('span'); s.setAttribute('data-glyph', '1'); s.style.cssText = 'display:inline-block;width:' + m.adv + 'px;white-space:pre;letter-spacing:normal;word-spacing:normal;text-indent:0;vertical-align:baseline';
       if (deco) { s.style.textDecorationLine = deco; s.style.textDecorationThickness = '.55px'; s.style.textUnderlineOffset = ulOff.toFixed(2) + 'px'; s.style.textDecorationColor = 'currentColor'; }
       if (ital && /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3040-\u30FF\u4E00-\u9FFF]/.test(m.ch)) { s.style.fontStyle = 'normal'; s.style.transform = 'skewX(-11deg)'; s.style.transformOrigin = '50% 85%'; }
+      const dots = pe && spanMeasure() && /^\u2026+$/.test(m.ch) && m.adv > 0 ? dotInfo(pe) : 0;
+      if (dots) { const n = m.ch.length * 3, cell = m.adv / n; for (let q = 0; q < n; q++) { const d = s.cloneNode(false); d.style.width = cell.toFixed(3) + 'px'; d.style.textIndent = ((cell - dots) / 2).toFixed(3) + 'px'; d.textContent = '.'; frag.appendChild(d); } continue; }
       s.textContent = m.ch; frag.appendChild(s); }
     if (node.parentNode) node.parentNode.replaceChild(frag, node); }
   boxes.forEach(([el, w]) => { if (w > 0) { el.style.boxSizing = 'border-box'; el.style.width = w + 'px'; el.style.flex = '0 0 auto'; el.style.maxWidth = 'none'; } });
@@ -5059,11 +5075,11 @@ async function captureBoard(h2c) {
   F().querySelectorAll('.rp-n, .rp-t, .rp-h, .rp-qt').forEach(e => { const rr = e.getBoundingClientRect(), hh = rr.height * (e.offsetWidth / (rr.width || 1)); if (!hh) return;
     e.style.display = 'block'; e.style.webkitLineClamp = 'none'; e.style.boxSizing = 'border-box'; e.style.height = hh.toFixed(3) + 'px'; e.style.maxHeight = hh.toFixed(3) + 'px'; e.style.overflow = 'hidden'; });
   await raf2();
-  const fzHTML = F().innerHTML, fzH = F().getBoundingClientRect().height, fzText = F().textContent.replace(/\s+/g, '');
+  const fzHTML = F().innerHTML, fzH = F().getBoundingClientRect().height, fzText = plainOf();
   const restore = async () => { F().innerHTML = fzHTML; F().style.letterSpacing = ''; F().style.wordSpacing = ''; await raf2(); };
   for (let attempt = 0; attempt < 3; attempt++) {
     lateFont = false;
-    try { frozen = freezeTextLayout(); if (frozen) { await raf2(); if (Math.abs(F().getBoundingClientRect().height - fzH) > 1 || F().textContent.replace(/\s+/g, '') !== fzText) frozen = false; } }
+    try { frozen = freezeTextLayout(); if (frozen) { await raf2(); if (Math.abs(F().getBoundingClientRect().height - fzH) > 1 || plainOf() !== fzText) frozen = false; } }
     catch (e) { console.warn('freezeTextLayout', e); frozen = false; }
     if (!frozen) break;
     try { await document.fonts.ready; } catch (_) {}
